@@ -34,20 +34,6 @@ export function CurbsidePanel(){
  const t=React.useMemo(()=>createTranslator(translations),[translations]);
  const [open,setOpen]=React.useState(false),[group,setGroup]=React.useState("Markings");
  const [featuresOpen,setFeaturesOpen]=React.useState(false);
- const bodyRef=React.useRef<HTMLDivElement>(null);
- const [bodyHeight,setBodyHeight]=React.useState<number>();
- React.useEffect(()=>{
-  const body=bodyRef.current;
-  if(!open||!body||typeof ResizeObserver==="undefined")return;
-  const observer=new ResizeObserver(entries=>{
-   for(const entry of entries)if(entry.target===body){
-    const height=Math.ceil(entry.contentRect.height);
-    setBodyHeight(previous=>previous===height?previous:height);
-   }
-  });
-  observer.observe(body);
-  return()=>observer.disconnect();
- },[open]);
  const curbsidePreviews=useValue(previewModeBinding)===true;
  const roadFeatures=useValue(featuresBinding);
  const tools=useValue(toolsBinding)||[],status=useValue(statusBinding),active=useValue(activeBinding);
@@ -59,8 +45,8 @@ export function CurbsidePanel(){
  return h("div",{className:styles.root},
   h(Tooltip,{tooltip:t("Curbside road upgrades"),children:h(Button,{variant:"floating",src:"coui://mgr-icons/CurbsideInfo.svg",tinted:true,className:styles.launcher,selected:open,"aria-label":"Curbside","aria-expanded":open,"aria-controls":"curbside-upgrades",onSelect:()=>changeOpen(!open)})}),
   open&&h(Panel,{id:"curbside-upgrades",className:styles.panel,contentClassName:styles.content,header:"Curbside",onClose:()=>changeOpen(false),showCloseHint:false,allowFocusExit:true,footer:h("div",{className:styles.pinnedFooter},h(Button,{variant:"flat",className:styles.leave,disabled:active<0,onSelect:()=>trigger("curbside","leaveTool")},t("Leave active tool"))),"aria-label":t("Curbside road upgrades")},
-   h(Scrollable,{vertical:true,horizontal:false,trackVisibility:"scrollable",className:styles.scrollArea,style:{height:bodyHeight===undefined?undefined:bodyHeight+"px"}},
-   h("div",{className:styles.body,ref:bodyRef},
+   h(Scrollable,{vertical:true,horizontal:false,trackVisibility:"scrollable",className:styles.scrollArea},
+   h("div",{className:styles.body},
    h("div",{className:styles.previewModes,role:"group","aria-label":t("Tool previews")},
     h(Tooltip,{tooltip:t("Uses the game's default preview visuals. This is the default setting. Custom lights and markings may look different during the preview only. You can apply every upgrade in either mode."),children:h(Button,{variant:"flat",className:styles.secondary,selected:!curbsidePreviews,"aria-pressed":!curbsidePreviews,onSelect:()=>trigger("curbside","setCurbsidePreviews",false)},t("Vanilla previews (performance)"))}),
     h(Tooltip,{tooltip:t("Tries to show your saved lights, crosswalks and line visibility during road and building previews. Some previews may be incomplete or affect frame rate. Choose Vanilla previews for less preview work. You can apply every upgrade in either mode."),children:h(Button,{variant:"flat",className:styles.secondary,selected:curbsidePreviews,"aria-pressed":curbsidePreviews,onSelect:()=>trigger("curbside","setCurbsidePreviews",true)},t("Curbside previews (experimental)"))})),

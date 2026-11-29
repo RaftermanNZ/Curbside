@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Curbside panel sizing regression</title>
+<!-- Serve Curbside on loopback and open /Source/Validation/UI-panel-sizing.html.
+     The optional bundle parameter selects another local build directory. -->
+<style>
+  html { font-size: 1px; --fontSizeM: 16rem; --fontSizeS: 14rem; --fontSizeXS: 12rem; }
+  body { margin: 0; }
+  [data-native-content] { max-height: 100%; overflow-y: auto; }
+</style>
+<div id="app"></div><pre id="result">PENDING</pre>
+<script src="../UI/node_modules/react/umd/react.production.min.js"></script>
+<script src="../UI/node_modules/react-dom/umd/react-dom.production.min.js"></script>
+<script type="module">
+const result = document.querySelector("#result");
+try {
+  const base = new URL(new URLSearchParams(location.search).get("bundle") || "../UI/build/", location.href);
+  if (base.origin !== location.origin) throw Error("Expected a local build directory");
+  const css = document.createElement("link");
+  css.rel = "stylesheet";
+  css.href = new URL("curbside.css", base);
+  await new Promise((resolve, reject) => {
+    css.onload = resolve;
+    css.onerror = reject;
+    document.head.append(css);
+  });
+
+  // Inject controlled content readings. Chromium performs the actual layout.
+  const observers = new Map();
+  window.ResizeObserver = class {
+    constructor(callback) { this.callback = callback; }
+    observe(target) { observers.set(this, target); }
+    disconnect() { observers.delete(this); }
+  };
+  const h = React.createElement;
+  const tools = Array.from({length: 16}, (_, id) => ({
+    id, title: "Line " + id, group: "Markings", hint: "", available: true,
+  }));
+  tools.push({id: 16, title: "Lined crosswalk", group: "Crosswalks", hint: "", available: true});
+  const events = [];
+  window["cs2/api"] = {
+    bindValue: (_, key, fallback) => key === "tools" ? tools : fallback,
+    useValue: value => value, trigger: (...args) => events.push(args),
+  };
+  window["cs2/ui"] = {
+    Button: ({onSelect, children, className, disabled, "aria-label": label, "aria-expanded": expanded}) =>
+      h("button", {className, disabled, onClick: onSelect, "aria-label": label, "aria-expanded": expanded}, children),
+    Tooltip: ({children}) => children,
+    Panel: ({className, contentClassName, header, footer, children}) =>
+      h("section", {className}, h("header", null, header), h("div", {className: contentClassName}, children), footer),
+    Scrollable: ({className, style, children}) =>
+      h("div", {className, style, "data-scroll": ""}, h("div", {"data-native-content": ""}, children)),
+  };
+  const root = ReactDOM.createRoot(document.querySelector("#app"));
+  const bundle = await import(new URL("curbside.mjs", base));
+  bundle.default({append: (_, Component) => ReactDOM.flushSync(() => root.render(h(Component)))});
+  const click = button => ReactDOM.flushSync(() => button.click());
+  const launcher = document.querySelector("button[aria-label=Curbside]");
+  const height = () => document.querySelector("[data-scroll]").getBoundingClientRect().height;
+  const check = (ok, message) => { if (!ok) throw Error(message); };
+  click(launcher);
+  const initial = height();
+  check(initial > 100, "Initial scroll area too small: " + initial);
+  const heights = [initial];
+  for (const reading of [180, 48, 8, 0]) {
+    // Separate readings into different turns, as when the panel shrinks over time.
+    await new Promise(resolve => setTimeout(resolve, 50));
+    ReactDOM.flushSync(() => {
+      for (const [observer, target] of observers)
+        observer.callback([{target, contentRect: {height: reading}}]);
+    });
+    check(launcher.getAttribute("aria-expanded") === "true", "Panel closed during resize");
+    heights.push(height());
+  }
+  const trace = heights.join(" → ") + " px";
+  check(heights.every(value => value === initial), "Viewport shrank: " + trace);
+  const scroller = document.querySelector("[data-native-content]");
+  scroller.scrollTop = 160;
+  check(scroller.scrollTop > 0, "Long tool list cannot scroll");
+  const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+  click(button("Crosswalks"));
+  check(button("Lined crosswalk"), "Category did not switch");
+  check(height() === initial, "Short category lost its viewport");
+  document.documentElement.style.fontSize = "1.25px";
+  check(height() > 100 && height() < initial, "Viewport failed to adapt to UI scale");
+  check(button("Leave active tool").getBoundingClientRect().bottom <= innerHeight, "Footer outside viewport");
+  click(launcher);
+  check(!document.querySelector("[data-scroll]"), "Close failed");
+  click(launcher);
+  check(height() > 100, "Reopened viewport collapsed");
+  check(JSON.stringify(events) === JSON.stringify([true, false, true].map(open => ["curbside", "setOpen", open])),
+    "Unexpected open/close events");
+  result.textContent = "PASS " + trace;
+} catch (error) { result.textContent = "FAIL " + error.message; }
+</script>

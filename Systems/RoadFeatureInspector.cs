@@ -6,6 +6,11 @@ namespace MedianGrassReplacement.Systems
     internal static class RoadFeatureInspector
     {
         internal const string AssetName="MGR Inspect Road";
+#if DEBUG
+        internal const bool AvailableInBuild = true;
+#else
+        internal const bool AvailableInBuild = false;
+#endif
         private static string Sides(byte mask)=>(mask&3)==3?"both sides":(mask&1)!=0?"left":"right";
         private static string Parking(byte v)=>v==1?"Unmarked parking bays":v==2?"Marked parking bays":v==3?"T-mark parking bays":v==5?"Full-depth T parking bays":v==6?"Parking dividers only":"Parking dividers to curb";
         internal static string Describe(EntityManager em,Entity road)

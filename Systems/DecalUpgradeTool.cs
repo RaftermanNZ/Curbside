@@ -49,6 +49,8 @@ namespace MedianGrassReplacement.Systems
 
             if (prefab == null || (UpgradeAssetsSystem.Mask(prefab.name) == 0 && prefab.name != RoadSideUpgrades.DecalAsset && prefab.name != VisualPowerlineSystem.AssetName && prefab.name != ParkingBanPolicy.AssetName && prefab.name != CenterlineVisibility.AssetName && CenterlineUpgradePolicy.Style(prefab.name)==0 && prefab.name!=StreetLightingSystem.AssetName && LaneDividerPolicy.Style(prefab.name)==0 && EdgeUpgradePolicy.Style(prefab.name)==0 && !SegmentUpgradePolicy.Known(prefab.name) && prefab.name!=RoadFeatureInspector.AssetName && SurfaceUpgradePolicy.Slot(prefab.name)==0 && prefab.name!=ParkingHatchPolicy.AssetName&&prefab.name!=ParkingHatchPolicy.Yellow&&prefab.name!=LineShapePolicy.Visibility&&LineShapePolicy.Style(prefab.name)==0)) return false;
 
+            if (!RoadFeatureInspector.AvailableInBuild && prefab.name == RoadFeatureInspector.AssetName) return false;
+
             if (_selected != prefab) { _selected = prefab; m_ToolSystem.EventPrefabChanged?.Invoke(prefab); }
 
             return true;

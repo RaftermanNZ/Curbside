@@ -114,7 +114,7 @@ namespace MedianGrassReplacement.Systems
             AddBinding(_active=new ValueBinding<int>("curbside","active",-1));
             AddBinding(new TriggerBinding<bool>("curbside","setOpen",SetOpen));
             AddBinding(new TriggerBinding<int>("curbside","select",Select));
-            AddBinding(new TriggerBinding("curbside","leaveTool",Leave));
+            AddBinding(new TriggerBinding("curbside","leaveTool",() => TryLeave()));
             AddBinding(_curbsidePreviews=new ValueBinding<bool>("curbside","curbsidePreviews",Mod.Settings?.CurbsidePreviews==true));
             AddBinding(new TriggerBinding<bool>("curbside","setCurbsidePreviews",SetPreviewModeFromPanel));
         }
@@ -123,7 +123,11 @@ namespace MedianGrassReplacement.Systems
         {
             return prefab!=null&&_prefabs.TryGetEntity(prefab,out var entity)&&EntityManager.Exists(entity)&&!EntityManager.HasComponent<Deleted>(entity)&&(!EntityManager.HasComponent<Locked>(entity)||!EntityManager.IsComponentEnabled<Locked>(entity));
         }
-        internal static bool CatalogVisible(string asset)=>asset!=NodeLineUpgradeTool.EdgeAssetName&&asset!=NodeLineUpgradeTool.AssetName&&SurfaceUpgradePolicy.Slot(asset)==0&&asset!=CenterlineUpgradePolicy.Single&&asset!=CenterlineUpgradePolicy.Double&&EdgeUpgradePolicy.Style(asset)==0&&asset!=CenterlineVisibility.AssetName&&asset!=SegmentUpgradePolicy.Edges&&asset!=SegmentUpgradePolicy.Lanes;
+        internal static bool CatalogVisible(string asset)
+        {
+            if (!RoadFeatureInspector.AvailableInBuild && asset == RoadFeatureInspector.AssetName) return false;
+            return asset!=NodeLineUpgradeTool.EdgeAssetName&&asset!=NodeLineUpgradeTool.AssetName&&SurfaceUpgradePolicy.Slot(asset)==0&&asset!=CenterlineUpgradePolicy.Single&&asset!=CenterlineUpgradePolicy.Double&&EdgeUpgradePolicy.Style(asset)==0&&asset!=CenterlineVisibility.AssetName&&asset!=SegmentUpgradePolicy.Edges&&asset!=SegmentUpgradePolicy.Lanes;
+        }
         internal static int CatalogCount(){int count=0;foreach(var entry in Entries)if(CatalogVisible(entry.Asset))count++;return count;}
         private const byte Hidden = 0, Pending = 1, LockedTool = 2, Ready = 3;
 
@@ -228,6 +232,7 @@ namespace MedianGrassReplacement.Systems
             if (ModDiagnostics.TraceBuffer.Enabled) ModDiagnostics.TraceBuffer.Record("tool.select", "index=" + index + " saving=" + Mod.Saving);
             if (Mod.Saving || (uint)index >= (uint)Entries.Length) return;
             var entry = Entries[index];
+            if (!RoadFeatureInspector.AvailableInBuild && entry.Asset == RoadFeatureInspector.AssetName) return;
             if (entry.Asset == NodeSplitTool.AssetName)
             {
                 SetStatus("Split road section is temporarily unavailable while building access is repaired.");
@@ -280,12 +285,23 @@ namespace MedianGrassReplacement.Systems
             return _tools.activeTool == tool && tool.GetPrefab() == asset;
         }
 
-        private void Leave()
+        private bool TryLeave()
         {
-            if (Mod.Saving) return;
+            var tool = _tools.activeTool;
+            if (tool == null) return false;
+            if (tool.GetType().Assembly != typeof(CurbsidePanelSystem).Assembly)
+            {
+                if (!(tool is NetToolSystem net) || ReferenceEquals(net.prefab, null)) return false;
+                var crossing = World.GetExistingSystemManaged<CrosswalkUpgradeSystem>();
+                if (crossing == null || (!crossing.NativeLineMode && !crossing.NativeInvisibleMode)
+                    || crossing.NativeCrosswalkPrefab == null
+                    || !ReferenceEquals(net.prefab, crossing.NativeCrosswalkPrefab)) return false;
+            }
+            if (Mod.Saving) return false;
             _tools.ActivatePrefabTool(null);
             SetActive(-1);
             SetStatus("Tool closed. Existing upgrades are unchanged.");
+            return true;
         }
 
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
@@ -305,13 +321,7 @@ namespace MedianGrassReplacement.Systems
         {
             base.OnUpdate();
             if(_translationRevision != Localization.LocalizationService.Revision) { _translationRevision = Localization.LocalizationService.Revision; _translations.Update(); }
-            if(!Mod.Saving&&UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame==true)
-            {
-                string asset=_tools.activeTool?.GetPrefab()?.name;
-                bool own=false;foreach(var entry in Entries)if(entry.Asset==asset){own=true;break;}
-                if(asset=="Crosswalk"){var crossings=World.GetOrCreateSystemManaged<CrosswalkUpgradeSystem>();own=crossings.NativeLineMode||crossings.NativeInvisibleMode;}
-                if(own){Leave();return;}
-            }
+            if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true && TryLeave()) return;
             if(!_open)return;
             var current = _tools.activeTool?.GetPrefab()?.name;
             float now = UnityEngine.Time.realtimeSinceStartup;

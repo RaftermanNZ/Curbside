@@ -1,3 +1,13 @@
+# Curbside 0.6.6
+
+- Fixed a sizing issue that could make the Curbside menu gradually shrink after opening. The tool list stays scrollable.
+- Fixed a case where leaving a Curbside tool could cancel a placement tool selected in the meantime. This protects active tools such as those used by Extra Detailing Tools.
+- Hid the Inspect road diagnostic from the public tool menu.
+
+The separately reported issue where Extra Detailing Tools can lose surface snapping is still under investigation.
+
+---
+
 # Curbside 0.6.5
 
 - Improved edge-line and lined crosswalk alignment where one-way, asymmetric and wide roads meet. Applying the same edge style again keeps one aligned marking, and lined crosswalks can meet the ends of adjoining edge stripes.
