@@ -4,8 +4,6 @@
 - Fixed a case where leaving a Curbside tool could cancel a placement tool selected in the meantime. This protects active tools such as those used by Extra Detailing Tools.
 - Hid the Inspect road diagnostic from the public tool menu.
 
-The separately reported issue where Extra Detailing Tools can lose surface snapping is still under investigation.
-
 ---
 
 # Curbside 0.6.5
