@@ -1,3 +1,9 @@
+# Curbside 0.6.7
+
+- Aligned Curbside's bundled Harmony version with Extra Detailing Tools and other Cities: Skylines II mods that use Harmony 2.2.2 to reduce startup conflicts.
+
+---
+
 # Curbside 0.6.6
 
 - Fixed a sizing issue that could make the Curbside menu gradually shrink after opening. The tool list stays scrollable.
