@@ -47,7 +47,11 @@
 
   <ItemGroup>
 
-    <Reference Include="0Harmony"><HintPath>Dependencies/0Harmony.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="0Harmony, Version=2.2.2.0, Culture=neutral, PublicKeyToken=null">
+      <HintPath>Dependencies/0Harmony.dll</HintPath>
+      <SpecificVersion>true</SpecificVersion>
+      <Private>true</Private>
+    </Reference>
     <Reference Include="System"><HintPath>$(ManagedPath)\System.dll</HintPath><Private>false</Private></Reference>
 
     <Reference Include="System.Runtime.Serialization"><HintPath>$(ManagedPath)\System.Runtime.Serialization.dll</HintPath><Private>false</Private></Reference>
@@ -135,10 +139,15 @@
           Condition="'$(DesignTimeBuild)' != 'true'">
     <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)/Packaging/Validate-Icons.ps1&quot; -ProjectRoot &quot;$(MSBuildProjectDirectory)&quot; -AssemblyPath &quot;$(MSBuildProjectDirectory)/$(IntermediateOutputPath)$(TargetName).dll&quot;" />
   </Target>
-<ItemGroup>
-    <!-- Runtime dependencies are copied, not imported into C# global namespaces. -->
-    <Content Include="Dependencies/*.dll" Exclude="Dependencies/0Harmony.dll" TargetPath="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Dependencies/*LICENSE*.txt;Dependencies/*License*.txt;Dependencies/*.nuspec;Dependencies/THIRD-PARTY-NOTICES.txt" TargetPath="ThirdParty/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  <Target Name="VerifyCurbsideHarmony" BeforeTargets="ResolveAssemblyReferences" Condition="'$(DesignTimeBuild)' != 'true'">
+    <GetFileHash Files="$(MSBuildProjectDirectory)/Dependencies/0Harmony.dll" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="CurbsideHarmonySha256" />
+    </GetFileHash>
+    <Error Condition="'$(CurbsideHarmonySha256)' != '0DE0118C8F1D4408DE389CA33B46D2FF7778F3A8541B430CAE729EC913D899C7'"
+           Text="Expected the official Lib.Harmony 2.2.2 .NET Framework 4.8 DLL. See Dependencies/README.md." />
+  </Target>
+  <ItemGroup>
+    <Content Include="Dependencies/Harmony-LICENSE.txt;Dependencies/MonoMod.Common-LICENSE.txt;Dependencies/Mono.Cecil-LICENSE.txt;Dependencies/Lib.Harmony.nuspec;Dependencies/THIRD-PARTY-NOTICES.txt" TargetPath="ThirdParty/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
 

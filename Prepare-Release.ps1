@@ -47,7 +47,7 @@ function Set-PortableSymbolPaths([string]$Path) {
 $dependencies = Join-Path $PSScriptRoot 'Dependencies'
 $symbols = @('MedianGrassReplacement.dll', 'MedianGrassReplacement_win_x86_64.dll')
 $builtFiles = $symbols + @('curbside.mjs', 'curbside.css', 'curbside.mjs.LICENSE.txt')
-$dependencyFiles = @(Get-ChildItem -LiteralPath $dependencies -Filter '*.dll' -File)
+$dependencyFiles = @(Get-Item -LiteralPath (Join-Path $dependencies '0Harmony.dll'))
 foreach ($file in $dependencyFiles) { $builtFiles += $file.Name }
 foreach ($name in $builtFiles) {
     $path = Join-Path $BuildFolder $name
@@ -80,8 +80,9 @@ foreach ($name in @('README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD-PARTY-NOTICES
 }
 $noticeFolder = Join-Path $ReleaseFolder 'ThirdParty'
 New-Item -ItemType Directory -Path $noticeFolder -Force | Out-Null
-Get-ChildItem -LiteralPath $dependencies -File |
-    Where-Object Extension -in '.txt', '.nuspec' | Copy-Item -Destination $noticeFolder -Force
+foreach ($name in 'Harmony-LICENSE.txt', 'MonoMod.Common-LICENSE.txt', 'Mono.Cecil-LICENSE.txt', 'Lib.Harmony.nuspec', 'THIRD-PARTY-NOTICES.txt') {
+    Copy-Item -LiteralPath (Join-Path $dependencies $name) -Destination $noticeFolder -Force
+}
 $textureFolder = Join-Path $ReleaseFolder 'BundledTextures'
 New-Item -ItemType Directory -Path $textureFolder -Force | Out-Null
 $textures | Copy-Item -Destination $textureFolder -Force

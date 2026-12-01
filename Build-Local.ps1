@@ -31,7 +31,7 @@ New-Item -ItemType Directory -Path $stage | Out-Null
 
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'obj\Release\net48\MedianGrassReplacement.dll'),(Join-Path $PSScriptRoot 'obj\Release\net48\MedianGrassReplacement.pdb') -Destination $stage
 
-$dependencies = Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Dependencies') -Filter '*.dll' -File
+$dependencies = @(Get-Item -LiteralPath (Join-Path $PSScriptRoot 'Dependencies/0Harmony.dll'))
 $dependencies | Copy-Item -Destination $stage -Force
 
 $postArgs = @('PostProcess',(Join-Path $stage 'MedianGrassReplacement.dll'),'-u',$unity,'-p','Windows','-d')
