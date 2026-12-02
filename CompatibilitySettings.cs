@@ -32,6 +32,16 @@ namespace MedianGrassReplacement
         public bool DisableAutomaticLineAdjustments { get=>_disableAutomaticLineAdjustments; set {if(value==_disableAutomaticLineAdjustments)return;_disableAutomaticLineAdjustments=value;AutomaticChanged();} }
         [SettingsUISection(kTexturesTab,kCompatibilityGroup)]
         public bool DisableTextureReplacement { get=>_disableTextureReplacement; set {if(value==_disableTextureReplacement)return;_disableTextureReplacement=value;if(_runtimeEventsEnabled){ApplyAndSave();MedianMaterialSystem.RequestRefresh("surface replacements toggled");GlobalSurfaceMaterialSystem.RequestRefresh();}} }
+        // 0.7.1: surface replacement starts off for new players. Settings that an
+        // earlier version saved without an explicit choice ran with the old
+        // default (on), so they keep it. Runs once; later choices persist normally.
+        [SettingsUIHidden] public int TextureDefaultVersion { get; set; }
+        internal void MigrateTextureDefault(bool hadSavedSettings, bool storedChoice)
+        {
+            if (TextureDefaultVersion >= 1) return;
+            if (hadSavedSettings && !storedChoice) _disableTextureReplacement = false;
+            TextureDefaultVersion = 1;
+        }
         public bool AutomaticMarkingControlsDisabled()=>UseVanillaAutomaticMarkings;
         private void AutomaticChanged(){if(!_runtimeEventsEnabled)return;ApplyAndSave();CurbLineEmissionSystem.RequestRoadRefresh();IntersectionPaintSystem.RequestRefresh();JunctionMarkingSystem.RequestRefresh();}
     }

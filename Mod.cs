@@ -29,6 +29,28 @@ namespace MedianGrassReplacement
     public sealed class Mod : IMod
 
     {
+        // Reads the fragments LoadSettings just parsed. A fragment without a
+        // variant is the fallback created when no settings file exists. If the
+        // database cannot be read, the player is treated as new.
+        private static void ProbeSavedSetting(string name, string key, out bool hadSavedSettings, out bool storedChoice)
+        {
+            hadSavedSettings = false; storedChoice = false;
+            try
+            {
+                foreach (SettingAsset asset in AssetDatabase.global.GetAssets<SettingAsset>())
+                {
+                    if (asset == null || asset.name != name) continue;
+                    foreach (SettingAsset.Fragment fragment in asset)
+                    {
+                        if (!(fragment.variant is Colossal.Json.ProxyObject saved)) continue;
+                        hadSavedSettings = true;
+                        if (saved.ContainsKey(key)) storedChoice = true;
+                    }
+                }
+            }
+            catch (Exception error) { hadSavedSettings = false; storedChoice = false; Log.Warn("Saved settings could not be inspected; using new-player texture default: " + error.Message); }
+        }
+
 
         public const string ModId = "MedianGrassReplacement";
 
@@ -159,6 +181,9 @@ namespace MedianGrassReplacement
 
             AssetDatabase.global.LoadSettings(ModId, Settings, defaults);
             Settings.MigrateSurfaceDefaults();
+            ProbeSavedSetting(ModId, nameof(Setting.DisableTextureReplacement), out bool hadSavedSettings, out bool storedTextureChoice);
+            Settings.MigrateTextureDefault(hadSavedSettings, storedTextureChoice);
+            Log.Info("Surface texture default: savedSettings=" + hadSavedSettings + " storedChoice=" + storedTextureChoice + " replacementDisabled=" + Settings.DisableTextureReplacement);
             LocalizationService.Register(GameManager.instance?.localizationManager, Settings);
 
             Settings.RegisterInOptionsUI();
