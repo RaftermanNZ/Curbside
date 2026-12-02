@@ -268,7 +268,13 @@ namespace MedianGrassReplacement.Systems
 
         internal void Restore() { World.GetExistingSystemManaged<DecalHoverPreviewSystem>()?.Restore(); { CompleteDependency(); Dependency = default; } using (var owned = _hidden.ToEntityArray(Allocator.Temp)) foreach (var obj in owned) Release(obj); _initial = true; _deferred.Clear(); sideCache.Clear(); ClearDecalReadiness(); ClearHiddenDecalIndex(); }
 
-        public void PreSerialize(Context context) { Restore(); }
+        // Paint hold: decals stay hidden (Hidden is not saved); the hold removes
+        // RDCHiddenDecal for the file and restores it after. Previews still end.
+        public void PreSerialize(Context context)
+        {
+            if (GeneratedVisualSaveSystem.HoldsPaint(World)) { World.GetExistingSystemManaged<DecalHoverPreviewSystem>()?.Restore(); return; }
+            Restore();
+        }
 
         protected override void OnUpdate()
         {long started=ModDiagnostics.RuntimeCosts.Begin();try{UpdateMeasuredCore();}finally{ModDiagnostics.RuntimeCosts.End("DecalVisibilitySystem",started);}}

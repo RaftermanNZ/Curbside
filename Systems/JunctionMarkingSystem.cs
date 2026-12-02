@@ -423,7 +423,9 @@ namespace MedianGrassReplacement.Systems
 
         }
 
-        public void PreSerialize(Context context) { Restore(); }
+        // Paint hold: native lines stay hidden (Hidden is not saved); the hold
+        // removes MGRHiddenJunctionLine for the file and restores it after.
+        public void PreSerialize(Context context) { if (GeneratedVisualSaveSystem.HoldsPaint(World)) return; Restore(); }
 
         protected override void OnUpdate()
         {

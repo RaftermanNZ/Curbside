@@ -226,6 +226,9 @@ namespace MedianGrassReplacement.Systems
 
         private void PrepareRetainedMarkingsForSerialization()
         {
+            // Paint hold: lines stay in place; GeneratedVisualSaveSystem keeps
+            // them out of the file. No teardown, no rebuild after the save.
+            if (GeneratedVisualSaveSystem.HoldsPaint(World)) return;
             var save = World.GetExistingSystemManaged<GeneratedVisualSaveSystem>();
             var retention = save?.MarkingRetention;
             if (retention == null || !retention.Active) { ClearOwned(); _initial = true; return; }
@@ -320,6 +323,16 @@ namespace MedianGrassReplacement.Systems
 
         private void PrepareRetainedSourcesForSerialization()
         {
+            if (GeneratedVisualSaveSystem.HoldsPaint(World))
+            {
+                // Paint hold: replacement paint and hidden native sources stay
+                // as they are (Hidden is not saved; the hold removes the derived
+                // tags for the file). Only temporary preview state is undone.
+                { CompleteDependency(); Dependency = default; }
+                RestorePreviewPaint();
+                World.GetOrCreateSystemManaged<CrosswalkVisualSystem>().ReleaseCopiesForSave();
+                return;
+            }
             CaptureCrosswalkRestorePriority();
             var retention = World.GetExistingSystemManaged<GeneratedVisualSaveSystem>()?.MarkingRetention;
             if (retention == null || !retention.Active || retention.Sources.Count == 0)
@@ -376,7 +389,7 @@ namespace MedianGrassReplacement.Systems
         }
         private void CopyRetirementCandidates(NativeArray<Entity> snapshot, NativeList<Entity> candidates)
         {
-            foreach (var entity in snapshot) if (!MarkingRetention.Retains(entity)) candidates.Add(entity);
+            foreach (var entity in snapshot) if (!MarkingRetention.Retains(entity) && !HeldByPlan(entity)) candidates.Add(entity);
         }
         internal void CancelMarkingRetention()
         {
@@ -412,7 +425,7 @@ namespace MedianGrassReplacement.Systems
         private void ValidateMarkingRetention()
         {
             if (!MarkingRetention.Active)
-            { Mod.Log.Info("Save retention final: actors=0 hiddenSources=0; original early cleanup used."); return; }
+            { if (!paintHoldPlanned) Mod.Log.Info("Save retention final: actors=0 hiddenSources=0; original early cleanup used."); return; }
             if (World.GetExistingSystemManaged<CurbLineEmissionSystem>()?.ValidateMarkingRetention() != false
                 && World.GetExistingSystemManaged<IntersectionPaintSystem>()?.ValidateRetainedHiddenSources(MarkingRetention) != false)
                 return;

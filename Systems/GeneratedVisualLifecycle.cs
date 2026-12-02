@@ -214,7 +214,9 @@ namespace MedianGrassReplacement.Systems
             { CompleteDependency(); Dependency = default; }
             earlyRetired.Clear();
             ClearEarlyCompletion();
-            BeginMarkingRetention();
+            PlanPaintHold();
+            // The paint hold supersedes the narrower road-line retention.
+            if(!paintHoldPlanned)BeginMarkingRetention();
             using(var snapshot=_visuals.ToEntityArray(Allocator.Temp))
             using(var candidates=new NativeList<Entity>(snapshot.Length,Allocator.Temp))
             {
@@ -230,9 +232,9 @@ namespace MedianGrassReplacement.Systems
             RecordEarlyCompletion(entities);
             foreach(var entity in entities)earlyRetired.Add(entity);
         }
-        internal void EndSaveWindow(){earlyRetired.Clear();ClearEarlyCompletion();EndMarkingRetention();}
+        internal void EndSaveWindow(){earlyRetired.Clear();ClearEarlyCompletion();EndMarkingRetention();EndPaintHold();}
         internal bool RetiredEarly(Entity entity)=>earlyRetired.Contains(entity);
-        protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose,GameMode mode){earlyRetired.Clear();ClearEarlyCompletion();EndMarkingRetention();base.OnGamePreload(purpose,mode);}
+        protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose,GameMode mode){ForgetPaintHold();earlyRetired.Clear();ClearEarlyCompletion();EndMarkingRetention();base.OnGamePreload(purpose,mode);}
         internal void AuditRetirement()
         {
             var renderer=World.GetExistingSystemManaged<Game.Rendering.PreCullingSystem>();
@@ -246,11 +248,15 @@ namespace MedianGrassReplacement.Systems
         {
             base.OnCreate();
             _visuals=GetEntityQuery(new EntityQueryDesc {Any=new[]{ComponentType.ReadOnly<MGRCurbMarking>(),ComponentType.ReadOnly<MGRIntersectionPaint>(),ComponentType.ReadOnly<MGRVisualPowerlineRuntime>(),ComponentType.ReadOnly<MGRSignalWire>(),ComponentType.ReadOnly<MGRSignalLuminaireRuntime>(),ComponentType.ReadOnly<MGRTemporaryPreviewPaint>()}});
+            CreateHoldQueries();
         }
         protected override void OnUpdate(){}
         public void PreSerialize(Colossal.Serialization.Entities.Context context)
         {
             { CompleteDependency(); Dependency = default; }
+            // Held paint becomes Disabled here, so the sweep below (default
+            // query options) leaves it alone.
+            HoldPaint();
             // Keep the final sweep for late visuals and actors revived since
             // early retirement. Only skip IDs we retired and still own as Deleted.
             ValidateMarkingRetention();

@@ -81,6 +81,9 @@ namespace MedianGrassReplacement.Systems
 
         internal void RestoreMarkingSerializationScope()
         {
+            // Serializer exit: the paint hold is released here too, before
+            // any frame renders (see SaveVisualHold).
+            ReleasePaint();
             if (serializationExcludedMarkings.Count == 0) return;
             NativeVisualInvalidation.CompleteReaders(World);
             using (var actors = new NativeList<Entity>(serializationExcludedMarkings.Count, Allocator.Temp))

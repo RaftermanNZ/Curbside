@@ -145,6 +145,23 @@ namespace MedianGrassReplacement.Systems
             }
             _copies.Clear();_reverse.Clear();_sources.Clear();_previewSources.Clear();_sourceOwners.Clear();_networkRestored.Clear();_clonedSources.Clear();
         }
+        // Save with the paint hold: no private copy may reach the file, but
+        // committed crossings stay hidden by the native render-only tag (not
+        // saved). Copies are only referenced by preview actors or by state
+        // from the retired copy path; hand those back to the native prefab.
+        internal void ReleaseCopiesForSave()
+        {
+            if(_copies.Count==0){_clonedSources.Clear();return;}
+            { CompleteDependency(); Dependency = default; }
+            using(var refs=_references.ToEntityArray(Allocator.Temp))foreach(var entity in refs)
+            {
+                if(!EntityManager.Exists(entity)||!EntityManager.HasComponent<PrefabRef>(entity))continue;
+                var current=EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab;
+                if(_reverse.TryGetValue(current,out var original)&&EntityManager.Exists(original))Change(entity,original);
+            }
+            foreach(var copy in _copies.Values)GeneratedVisualLifecycle.RetireDefinition(World, copy, _reverse[copy]);
+            _copies.Clear();_reverse.Clear();_previewSources.Clear();_clonedSources.Clear();
+        }
         protected override void OnDestroy(){RestoreAll();base.OnDestroy();}
     }
     public partial class CrosswalkVisualRestoreSystem : GameSystemBase

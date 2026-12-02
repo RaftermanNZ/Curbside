@@ -1,0 +1,78 @@
+param([Parameter(Mandatory=$true)][string]$Dll, [string]$Managed)
+# Save paint hold (Systems/SaveVisualHold.cs): wiring in the built assembly and
+# the native serializer facts the hold relies on. Read-only.
+$ErrorActionPreference='Stop'
+Add-Type -Path 'C:/Users/Trevor/AppData/Local/Programs/ILSpy/Mono.Cecil.dll'
+if(-not $Managed){$Managed=[Environment]::GetEnvironmentVariable('CSII_MANAGEDPATH','User')}
+if(-not $Managed){$Managed='C:/Program Files (x86)/Steam/steamapps/common/Cities Skylines II/Cities2_Data/Managed'}
+$resolver=New-Object Mono.Cecil.DefaultAssemblyResolver;$resolver.AddSearchDirectory($Managed)
+$parameters=New-Object Mono.Cecil.ReaderParameters;$parameters.AssemblyResolver=$resolver
+$a=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path $Dll),$parameters)
+$g=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $Managed 'Game.dll'),$parameters)
+$core=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $Managed 'Colossal.Core.dll'),$parameters)
+$failures=New-Object System.Collections.Generic.List[string]
+function Fail($text){$script:failures.Add($text)}
+function Method($module,$type,$name){
+ $t=$module.MainModule.GetType($type);if(-not $t){Fail "missing type $type";return $null}
+ $m=@($t.Methods|Where-Object Name -eq $name);if($m.Count -ne 1){Fail "expected one $type.$name, got $($m.Count)";return $null};$m[0]
+}
+# Offsets of calls to $callee inside $method.
+function Calls($method,$callee){
+ if(-not $method){return @()}
+ @($method.Body.Instructions|Where-Object {$_.Operand -is [Mono.Cecil.MethodReference] -and $_.Operand.Name -eq $callee}|ForEach-Object Offset)
+}
+try{
+ $save='MedianGrassReplacement.Systems.GeneratedVisualSaveSystem'
+ # 1. Plan at save start, before the narrower retention, which it replaces.
+ $m=Method $a $save 'PrepareBeforeSaveFrame'
+ $plan=Calls $m 'PlanPaintHold';$retain=Calls $m 'BeginMarkingRetention'
+ if($plan.Count -ne 1 -or $retain.Count -ne 1 -or $plan[0] -ge $retain[0]){Fail 'PrepareBeforeSaveFrame must plan the hold once, before BeginMarkingRetention'}
+ # 2. Hold inside the coordinator callback, before the final retirement sweep.
+ $m=Method $a $save 'PreSerialize'
+ $hold=Calls $m 'HoldPaint';$sweep=Calls $m 'RetireFinalMarkingCandidates'
+ if($hold.Count -ne 1 -or $sweep.Count -ne 1 -or $hold[0] -ge $sweep[0]){Fail 'PreSerialize must hold paint once, before the final sweep'}
+ # 3. Release at serializer exit (first thing) and on every save-end path.
+ $m=Method $a $save 'RestoreMarkingSerializationScope'
+ $release=Calls $m 'ReleasePaint'
+ $firstCall=@($m.Body.Instructions|Where-Object {$_.Operand -is [Mono.Cecil.MethodReference]}|Select-Object -First 1)
+ if($release.Count -ne 1 -or $firstCall[0].Operand.Name -ne 'ReleasePaint'){Fail 'RestoreMarkingSerializationScope must release the hold first'}
+ if((Calls (Method $a $save 'EndSaveWindow') 'EndPaintHold').Count -ne 1){Fail 'EndSaveWindow must end the hold'}
+ if((Calls (Method $a $save 'OnGamePreload') 'ForgetPaintHold').Count -ne 1){Fail 'OnGamePreload must forget the hold'}
+ # 4. Only the paint family skips its teardown.
+ $paint=@{
+  'MedianGrassReplacement.Systems.CurbLineEmissionSystem'='PrepareRetainedMarkingsForSerialization'
+  'MedianGrassReplacement.Systems.IntersectionPaintSystem'='PrepareRetainedSourcesForSerialization'
+  'MedianGrassReplacement.Systems.JunctionMarkingSystem'='PreSerialize'
+  'MedianGrassReplacement.Systems.DecalVisibilitySystem'='PreSerialize'
+ }
+ foreach($type in $paint.Keys){if((Calls (Method $a $type $paint[$type]) 'HoldsPaint').Count -ne 1){Fail "$type.$($paint[$type]) must check HoldsPaint once"}}
+ foreach($type in 'FarSideLightSystem','SignalWireSystem','VisualPowerlineSystem','SignalPreviewSystem','StreetLightingSystem','FixedParkingSystem','ApproachStopSystem','SignalAssetSaveSystem'){
+  $m=Method $a "MedianGrassReplacement.Systems.$type" 'PreSerialize'
+  if((Calls $m 'HoldsPaint').Count){Fail "$type is not covered by the paint hold and must keep its teardown"}
+ }
+ # 5. Exactly the derived tags the old path removed from native entities.
+ $holdType=$a.MainModule.GetType($save)
+ $stripped=@($holdType.Methods|Where-Object Name -eq 'HoldPaint'|ForEach-Object {$_.Body.Instructions}|Where-Object {$_.Operand -is [Mono.Cecil.GenericInstanceMethod] -and $_.Operand.Name -eq 'Strip'}|ForEach-Object {$_.Operand.GenericArguments[0].Name})
+ if((($stripped|Sort-Object) -join ',') -ne 'MGRHiddenJunctionLine,MGRReplacedPaint,RDCHiddenDecal'){Fail "Unexpected stripped tags: $($stripped -join ',')"}
+
+ # Native facts (re-audit when any of these fail after a game update).
+ $phase=(($g.MainModule.Types|Where-Object FullName -eq Game.SystemUpdatePhase).Fields|Where-Object Name -eq Serialize).Constant
+ $update=Method $g 'Game.Serialization.SaveGameSystem' 'OnUpdate'
+ $runs=@($update.Body.Instructions|Where-Object {$_.Operand -is [Mono.Cecil.MethodReference] -and $_.Operand.Name -eq 'Update' -and $_.Operand.DeclaringType.Name -eq 'UpdateSystem' -and $_.Previous.Operand -eq $phase})
+ if($runs.Count -ne 1){Fail 'SaveGameSystem.OnUpdate no longer runs the Serialize phase in one call'}
+ $hidden=$g.MainModule.GetType('Game.Tools.Hidden')
+ if(@($hidden.Interfaces|Where-Object {$_.InterfaceType.Name -match 'Serializ'}).Count){Fail 'Game.Tools.Hidden became serializable'}
+ foreach($name in 'Game.Serialization.PrimaryPrefabReferencesSystem','Game.Serialization.SerializerSystem'){
+  $t=$g.MainModule.GetType($name)
+  $include=@($t.Methods|Where-Object HasBody|ForEach-Object {$_.Body.Instructions}|Where-Object {$_.Operand -is [Mono.Cecil.MemberReference] -and $_.Operand.Name -match 'IncludeDisabled|WithOptions'})
+  if($include.Count){Fail "$name now names IncludeDisabled/WithOptions; held actors may be saved"}
+ }
+ $writer=$core.MainModule.GetType('Colossal.Serialization.Entities.BinaryWriter')
+ $entityWrite=@($writer.Methods|Where-Object {$_.Name -eq 'Write' -and $_.Parameters.Count -eq 1 -and $_.Parameters[0].ParameterType.FullName -eq 'Unity.Entities.Entity'})
+ if($entityWrite.Count -ne 1 -or -not ($entityWrite[0].Body.Instructions|Where-Object {$_.OpCode.Code -eq 'Ldc_I4_M1'})){Fail 'BinaryWriter.Write(Entity) no longer writes -1 for unsaved entities'}
+ $order=@($g.MainModule.GetTypes()|Where-Object Name -eq 'SystemOrder'|ForEach-Object {$_.Methods}|Where-Object HasBody|ForEach-Object {$_.Body.Instructions}|Where-Object {$_.Operand -is [Mono.Cecil.GenericInstanceMethod] -and $_.Operand.Name -eq 'UpdateAt' -and $_.Previous.Operand -eq $phase}|ForEach-Object {$_.Operand.GenericArguments[0].Name})
+ $begin=[array]::IndexOf($order,'BeginPrefabSerializationSystem');$ser=[array]::IndexOf($order,'SerializerSystem');$end=[array]::IndexOf($order,'EndPrefabSerializationSystem')
+ if(-not ($begin -ge 0 -and $begin -lt $ser -and $ser -lt $end)){Fail "Serialize phase order changed: $($order -join ',')"}
+}finally{$a.Dispose();$g.Dispose();$core.Dispose()}
+if($failures.Count){$failures|ForEach-Object {"FAIL $_"};exit 1}
+'PASS SaveHold: plan before retention; hold before the final sweep; release first at serializer exit and on save end/load; paint family only; three derived native tags; native serializer facts unchanged.'
