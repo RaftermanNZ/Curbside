@@ -1,3 +1,36 @@
+# Curbside 0.7.0
+
+This update supports Cities: Skylines II 1.7 and makes markings redraw faster after road edits.
+
+## Game 1.7
+
+- The crosswalk tools open and edit crosswalks again.
+- Vanilla zebra crossings stay hidden under Curbside crossings without flickering.
+- Curbside's faster change detection is active again. On 1.7 it had fallen back to slower general paths.
+- The custom pavement textures replace the updated 1.7 Pavement Surface areas.
+
+## Faster redraws after edits
+
+- Crosswalks and lines redraw sooner after adding or changing roads at an intersection. Unchanged crossings are no longer checked again on every edit.
+- Crosswalk edits are redrawn first, within a per-frame budget, and crossings waiting to retry no longer hold up those that are ready.
+
+## Saving
+
+- Curbside lines and lined crosswalks stay in place while the game saves. Previously they were removed, briefly showed vanilla markings and were rebuilt afterwards, which could cause a stall after each save.
+- Hidden vanilla arrows, speed limits, junction lines and replaced markings stay hidden while saving.
+- Saved games and Curbside layouts are unchanged and remain compatible with earlier versions.
+
+## Previews
+
+- In the experimental Curbside preview mode, restyled centerlines, lined crosswalks and Curbside signals stay visible while hovering roads and junctions whose shape does not change. Shape-changing, bulldoze and traffic-light upgrade previews show the vanilla preview. Vanilla preview mode is unchanged.
+
+## Known limitations
+
+- On 1.7, one Pavement Surface sidewalk material can stay vanilla. The new textures are verified at full texture quality only.
+- Curbside-styled previews while building new roads are not included.
+
+---
+
 # Curbside 0.6.7
 
 - Aligned Curbside's bundled Harmony version with Extra Detailing Tools and other Cities: Skylines II mods that use Harmony 2.2.2 to reduce startup conflicts.

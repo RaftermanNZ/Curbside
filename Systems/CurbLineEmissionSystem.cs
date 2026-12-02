@@ -481,7 +481,6 @@ namespace MedianGrassReplacement.Systems
         private int _ownedCount;
 
         private readonly HashSet<Entity> _pendingRoads = new HashSet<Entity>();
-        private int _editRebuilt;
         private readonly HashSet<Entity> _directRoadWork = new HashSet<Entity>(), _backlogRoadWork = new HashSet<Entity>();
         private readonly List<Entity> _deliveredParking = new List<Entity>(8), _retryRoadWork = new List<Entity>();
         private readonly List<Entity> _joinCandidates = new List<Entity>(8), _completedJoins = new List<Entity>(8);
@@ -584,8 +583,8 @@ namespace MedianGrassReplacement.Systems
 
         protected override void OnUpdate()
         {
-            long started=ModDiagnostics.RuntimeCosts.Begin();long editStart=System.Diagnostics.Stopwatch.GetTimestamp();
-            try{UpdateMeasured();}finally{EditRedrawTimer.Report("curb",_editRebuilt,_pendingRoads.Count+_roadWorkOrder.Count+_dirtyNodes.Count,editStart);_editRebuilt=0;ModDiagnostics.RuntimeCosts.End("CurbLineEmissionSystem",started);ModDiagnostics.RuntimeCosts.Workload("MarkedRoads",_marks.Count,_pendingRoads.Count+_roadWorkOrder.Count+_dirtyNodes.Count);}
+            long started=ModDiagnostics.RuntimeCosts.Begin();
+            try{UpdateMeasured();}finally{ModDiagnostics.RuntimeCosts.End("CurbLineEmissionSystem",started);ModDiagnostics.RuntimeCosts.Workload("MarkedRoads",_marks.Count,_pendingRoads.Count+_roadWorkOrder.Count+_dirtyNodes.Count);}
         }
         private void UpdateMeasured()
 
@@ -1006,7 +1005,6 @@ namespace MedianGrassReplacement.Systems
 
                 }
 
-                _editRebuilt=rebuilt;EditRedrawTimer.Count("curbGeometryRetry",retryRoads.Count);
                 foreach(var retry in retryRoads)_pendingRoads.Add(retry);
                 if(ModDiagnostics.TraceBuffer.Enabled&&UnityEngine.Time.realtimeSinceStartup>=_nextPaintTiming)
                 {_nextPaintTiming=UnityEngine.Time.realtimeSinceStartup+1;ModDiagnostics.TraceBuffer.Record("paint.timing","roads="+rebuilt+" elapsedMs="+rebuildWatch.Elapsed.TotalMilliseconds.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)+" backlog="+(_pendingRoads.Count+_roadWorkOrder.Count));}

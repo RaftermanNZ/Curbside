@@ -10,7 +10,7 @@ namespace MedianGrassReplacement.Systems
     {
         private static readonly Guid[][] Builds =
         {
-            // 1.6.4f1: reviewed for 0.6.5 through 0.6.7.
+            // 1.6.4f1: reviewed for 0.6.5 through 0.6.7; still accepted.
             new[] { new Guid("46198354-d4f9-4d23-bf32-7e3c085d8b92"), new Guid("bfb47e8c-9b6e-4acf-8c6d-c80a7bff1c41"), new Guid("4e1271d0-ee7e-4fff-afd8-c460d5ad5c2d") },
             // 1.7.0f1: Game.dll diffed against 1.6.4f1 for every referenced type;
             // Unity.Entities is still the Entities 1.3.10 public surface; native
