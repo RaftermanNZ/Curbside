@@ -290,7 +290,7 @@ namespace MedianGrassReplacement.Systems
 
             World.GetOrCreateSystemManaged<CrosswalkVisualSystem>().RestoreAll();
             _ownerNotifications.Clear(); _geometryNotifications.Clear(); _changedOwnerPaintSources.Clear(); markingRoadChanges.Clear(); markingOwnerChanges.Clear();CurbsideChangePipeline.For(World).Clear(ChangeConsumer.IntersectionRoad);CurbsideChangePipeline.For(World).Clear(ChangeConsumer.IntersectionOwner);
-            _deferred.Clear(); _retryDue.Clear(); _retryOrder.Clear();_clipRetries.Clear(); _backlog.Clear(); _sourceOrder.Clear(); _clickedCrossings.Clear(); _processedClicks.Clear(); _requestedSources.Clear(); _clipFailures.Clear(); _replacements.Clear();_sourceIndex.Clear();_crossingsAtNode.Clear();_previousHiddenOwners.Clear();_currentHiddenOwners.Clear();_maintenanceSources.Clear(); _initial = true; _white = Entity.Null;
+            _deferred.Clear(); _retryDue.Clear(); _retryOrder.Clear();_clipRetries.Clear();_settledNative.Clear(); _backlog.Clear(); _sourceOrder.Clear(); _clickedCrossings.Clear(); _processedClicks.Clear(); _requestedSources.Clear(); _clipFailures.Clear(); _replacements.Clear();_sourceIndex.Clear();_crossingsAtNode.Clear();_previousHiddenOwners.Clear();_currentHiddenOwners.Clear();_maintenanceSources.Clear(); _initial = true; _white = Entity.Null;
 
         }
 
@@ -422,7 +422,34 @@ namespace MedianGrassReplacement.Systems
 
         private readonly ExternalPaintOwnership _externalPaint=new ExternalPaintOwnership();
 
+        // Sources Curbside last decided to leave native, by curve and original
+        // prefab. Discovery reports whole changed chunks, so without this every
+        // native line or crossing sharing a chunk with an edit was reconciled
+        // again. Cleared on a full refresh; an owner change or a new curve or
+        // prefab still reconciles the source.
+        private readonly Dictionary<Entity, MarkingKey> _settledNative = new Dictionary<Entity, MarkingKey>();
+        private MarkingKey SourceKey(Entity source, CrosswalkVisualSystem crossingVisuals)
+            => new MarkingKey(EntityManager.GetComponentData<Curve>(source).m_Bezier, crossingVisuals.Original(EntityManager.GetComponentData<PrefabRef>(source).m_Prefab));
+        private bool NeedsReconcile(Entity source, HashSet<Entity> affected, CrosswalkVisualSystem crossingVisuals)
+        {
+            if (!OwnerPaintCandidate(source)) return false;
+            if (_initial || affected.Contains(source)) return true;
+            var key = SourceKey(source, crossingVisuals);
+            if (_replacements.TryGetValue(source, out var tracked)) return !tracked.SourceKey.Equals(key);
+            if (_settledNative.TryGetValue(source, out var settled) && settled.Equals(key)) { EditRedrawTimer.Count("settledSkip"); return false; }
+            return true;
+        }
         private void Reconcile(Entity source)
+        {
+            ReconcileCore(source);
+            // Settled only on a final native decision: not replaced, not waiting
+            // on a retry, still a live candidate with readable geometry.
+            if (!_replacements.ContainsKey(source) && !_deferred.Contains(source) && Alive(source)
+                && EntityManager.HasComponent<Curve>(source) && EntityManager.HasComponent<PrefabRef>(source))
+                _settledNative[source] = SourceKey(source, World.GetOrCreateSystemManaged<CrosswalkVisualSystem>());
+            else _settledNative.Remove(source);
+        }
+        private void ReconcileCore(Entity source)
 
         {
 
@@ -768,6 +795,7 @@ namespace MedianGrassReplacement.Systems
             {
 
                 if (_refresh) { _initial = true; _refresh = false; }
+                if (_initial) _settledNative.Clear();
 
                 FindWhite();
 
@@ -945,7 +973,7 @@ namespace MedianGrassReplacement.Systems
                 // events, native reveal repairs and reconciliation stay above/below.
                 // Its own system version advances only after a successful read.
                 foreach (var source in _discoverySources)
-                    if (OwnerPaintCandidate(source) && (!_replacements.TryGetValue(source, out var tracked) || affected.Contains(source) || _initial || !tracked.SourceKey.Equals(new MarkingKey(EntityManager.GetComponentData<Curve>(source).m_Bezier, crossingVisuals.Original(EntityManager.GetComponentData<PrefabRef>(source).m_Prefab))))) pending.Add(source);
+                    if (NeedsReconcile(source, affected, crossingVisuals)) pending.Add(source);
             }
             else
             {
@@ -953,7 +981,7 @@ namespace MedianGrassReplacement.Systems
 
                 if (!_initial) _sources.SetChangedVersionFilter(SourceChanges);
 
-                try { using (var sources = _sources.ToEntityArray(Allocator.Temp)) foreach (var source in sources) if (OwnerPaintCandidate(source) && (!_replacements.TryGetValue(source, out var tracked) || affected.Contains(source) || _initial || !tracked.SourceKey.Equals(new MarkingKey(EntityManager.GetComponentData<Curve>(source).m_Bezier, crossingVisuals.Original(EntityManager.GetComponentData<PrefabRef>(source).m_Prefab))))) pending.Add(source); }
+                try { using (var sources = _sources.ToEntityArray(Allocator.Temp)) foreach (var source in sources) if (NeedsReconcile(source, affected, crossingVisuals)) pending.Add(source); }
 
                 finally { _sources.ResetFilter(); }
 
@@ -966,7 +994,7 @@ namespace MedianGrassReplacement.Systems
                     if (_catalogVersion != CurbLineEmissionSystem.CatalogRevision)
                     {
                         _catalogVersion = CurbLineEmissionSystem.CatalogRevision;
-                        _initial = true;
+                        _initial = true; _settledNative.Clear();
                         _sources.ResetFilter();
                         using (var all = _sources.ToEntityArray(Allocator.Temp))
                             foreach (var source in all) if (OwnerPaintCandidate(source)) pending.Add(source);
