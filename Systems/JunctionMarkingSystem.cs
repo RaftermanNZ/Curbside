@@ -440,7 +440,11 @@ namespace MedianGrassReplacement.Systems
         private void UpdatePerformanceCore()
         {
 
-            if (Mod.Saving) return;
+            if (Mod.Saving)
+            {
+                if (_active) GeneratedVisualSaveSystem.RehideWhileSaving(World, _revealedHidden, line => _externalPaint.Contains(EntityManager, line));
+                return;
+            }
 
             if (!_active) return;
             CurbsideChangePipeline.For(World).Drain(ChangeConsumer.Junction, RequestedNodes);

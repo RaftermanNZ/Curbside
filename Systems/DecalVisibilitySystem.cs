@@ -282,7 +282,7 @@ namespace MedianGrassReplacement.Systems
 
         {
 
-            if (Mod.Saving) return;
+            if (Mod.Saving) { if (_active) GeneratedVisualSaveSystem.RehideWhileSaving(World, _revealedHidden); return; }
 
             if (!_active) return;
             CurbsideChangePipeline.For(World).Drain(ChangeConsumer.HiddenDecals, Requested);

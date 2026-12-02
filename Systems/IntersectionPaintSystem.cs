@@ -722,7 +722,12 @@ namespace MedianGrassReplacement.Systems
 
         {
 
-            if (Mod.Saving) return;
+            if (Mod.Saving)
+            {
+                if (_active) GeneratedVisualSaveSystem.RehideWhileSaving(World, _revealedOriginals,
+                    source => !_replacements.TryGetValue(source, out var entry) || entry.RoutedCrossing || _externalPaint.Contains(EntityManager, source));
+                return;
+            }
 
             if (!_active || Mod.Settings == null) return;
             _preservedAnchors.Clear();

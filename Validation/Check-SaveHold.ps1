@@ -50,6 +50,15 @@ try{
   $m=Method $a "MedianGrassReplacement.Systems.$type" 'PreSerialize'
   if((Calls $m 'HoldsPaint').Count){Fail "$type is not covered by the paint hold and must keep its teardown"}
  }
+ # 4b. Native SubObjectHiddenSystem/LaneHiddenSystem reveal hidden owned items every
+ # frame; the three hiding systems keep only their re-hide repair while saving.
+ $rehide=@{
+  'MedianGrassReplacement.Systems.DecalVisibilitySystem'='UpdateMeasuredCore'
+  'MedianGrassReplacement.Systems.JunctionMarkingSystem'='UpdatePerformanceCore'
+  'MedianGrassReplacement.Systems.IntersectionPaintSystem'='UpdateMeasured'
+ }
+ foreach($type in $rehide.Keys){if((Calls (Method $a $type $rehide[$type]) 'RehideWhileSaving').Count -ne 1){Fail "$type.$($rehide[$type]) must re-hide its native items once while saving"}}
+ if((Calls (Method $a $save 'RehideWhileSaving') 'HoldsPaint').Count -ne 1){Fail 'RehideWhileSaving must act only while the paint hold is planned'}
  # 5. Exactly the derived tags the old path removed from native entities.
  $holdType=$a.MainModule.GetType($save)
  $stripped=@($holdType.Methods|Where-Object Name -eq 'HoldPaint'|ForEach-Object {$_.Body.Instructions}|Where-Object {$_.Operand -is [Mono.Cecil.GenericInstanceMethod] -and $_.Operand.Name -eq 'Strip'}|ForEach-Object {$_.Operand.GenericArguments[0].Name})
@@ -75,4 +84,4 @@ try{
  if(-not ($begin -ge 0 -and $begin -lt $ser -and $ser -lt $end)){Fail "Serialize phase order changed: $($order -join ',')"}
 }finally{$a.Dispose();$g.Dispose();$core.Dispose()}
 if($failures.Count){$failures|ForEach-Object {"FAIL $_"};exit 1}
-'PASS SaveHold: plan before retention; hold before the final sweep; release first at serializer exit and on save end/load; paint family only; three derived native tags; native serializer facts unchanged.'
+'PASS SaveHold: plan before retention; hold before the final sweep; release first at serializer exit and on save end/load; paint family only; hidden native items re-hidden while saving; three derived native tags; native serializer facts unchanged.'

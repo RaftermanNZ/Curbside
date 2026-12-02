@@ -63,6 +63,35 @@ namespace MedianGrassReplacement.Systems
 
         internal bool PaintHoldPlanned => paintHoldPlanned;
 
+        // Native SubObjectHiddenSystem and LaneHiddenSystem (Modification5)
+        // remove Hidden every frame from owned objects and lanes whose owner is
+        // visible. Decal, junction-line and replaced-paint systems put it back
+        // before PreCulling, but they pause for the whole save window. While
+        // the hold keeps their markers, keep only that repair running in the
+        // frames around the Serialize update, so hidden native arrows, speed
+        // limits and markings do not show while a save is in progress. Hidden
+        // is not saved; no frame runs between hold and release.
+        internal static int RehideWhileSaving(World world, EntityQuery revealed, System.Predicate<Entity> skip = null)
+        {
+            if (!HoldsPaint(world) || revealed.IsEmpty) return 0;
+            var manager = world.EntityManager;
+            int count = 0;
+            using (var entities = revealed.ToEntityArray(Allocator.Temp))
+            using (var visibility = new EntityCommandBuffer(Allocator.Temp))
+            {
+                foreach (var entity in entities)
+                {
+                    if (!manager.Exists(entity) || manager.HasComponent<Deleted>(entity) || manager.HasComponent<Temp>(entity)
+                        || manager.HasComponent<Hidden>(entity) || (skip != null && skip(entity))) continue;
+                    visibility.AddComponent<Hidden>(entity);
+                    if (!manager.HasComponent<BatchesUpdated>(entity)) visibility.AddComponent<BatchesUpdated>(entity);
+                    count++;
+                }
+                if (count != 0) visibility.Playback(manager);
+            }
+            return count;
+        }
+
         private void CreateHoldQueries()
         {
             heldPaintQuery = GetEntityQuery(new EntityQueryDesc
