@@ -13,8 +13,14 @@ namespace ModDiagnostics
         private static readonly string[] Rows=new string[Capacity];
         private static int head,count;private static long sequence;private static bool enabled;
         internal static Action<string,string> Journal;
+        // Release builds compile every guarded trace and timing call out.
+#if DEBUG
         internal static bool Enabled { get { return enabled; } }
+#else
+        internal const bool Enabled = false;
+#endif
         internal static void SetEnabled(bool value){lock(Gate){enabled=value;if(value){Array.Clear(Rows,0,Rows.Length);head=count=0;sequence=0;}}}
+        [Conditional("DEBUG")]
         internal static void Record(string stage,string detail)
         {
             if(!enabled)return;

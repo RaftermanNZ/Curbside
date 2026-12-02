@@ -10,6 +10,7 @@ namespace ModDiagnostics
         internal static Func<int> FrameNumber;
         private static long windowStart=Stopwatch.GetTimestamp();
         internal static long Begin()=>TraceBuffer.Enabled?Stopwatch.GetTimestamp():0;
+        [Conditional("DEBUG")]
         internal static void End(string name,long start)
         {
             if(start==0||!TraceBuffer.Enabled)return;long end=Stopwatch.GetTimestamp();if(!RuntimeCostEvents.Accepts(start,end))return;long ticks=end-start;
@@ -18,6 +19,7 @@ namespace ModDiagnostics
             double ms=ticks*(1000d/Stopwatch.Frequency);
             if(ms>=1)cost.OverOne++;if(ms>=4)cost.OverFour++;if(ms>=16)cost.OverSixteen++;
         }
+        [Conditional("DEBUG")]
         internal static void Workload(string name,long current,long pending)
         {
             if(!TraceBuffer.Enabled)return;

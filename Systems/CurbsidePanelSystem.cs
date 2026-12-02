@@ -325,7 +325,7 @@ namespace MedianGrassReplacement.Systems
             if(!_open)return;
             var current = _tools.activeTool?.GetPrefab()?.name;
             float now = UnityEngine.Time.realtimeSinceStartup;
-            if (current == RoadFeatureInspector.AssetName && !Mod.Saving && !UpgradeInputPolicy.PointerBlocked && now >= _nextInspect)
+            if (RoadFeatureInspector.AvailableInBuild && current == RoadFeatureInspector.AssetName && !Mod.Saving && !UpgradeInputPolicy.PointerBlocked && now >= _nextInspect)
             {
                 _nextInspect = now + .25f;
                 var ray = World.GetOrCreateSystemManaged<ToolRaycastSystem>();
@@ -334,7 +334,7 @@ namespace MedianGrassReplacement.Systems
                     SetFeatures(RoadFeatureInspector.Describe(EntityManager, road));
                 else SetFeatures("No road highlighted. Choose Inspect road and hover a section.");
             }
-            else if (current != RoadFeatureInspector.AssetName) SetFeatures("Choose Inspect road and hover a section.");
+            else if (RoadFeatureInspector.AvailableInBuild && current != RoadFeatureInspector.AssetName) SetFeatures("Choose Inspect road and hover a section.");
             int selected = -1;
             for(int i=0;i<Entries.Length;i++)if(Entries[i].Asset==current){selected=i;break;}
             if(current=="Crosswalk") {var crossing=World.GetOrCreateSystemManaged<CrosswalkUpgradeSystem>();if(crossing.NativeLineMode)selected=0;else if(crossing.NativeInvisibleMode)selected=1;SetStatus(crossing.CrossingStatus);}
