@@ -91,6 +91,16 @@ class SettingsContractChecks
         foreach(string p in new[]{"DisableAutomaticMarkings","DisableAutomaticHighwayMarkings","DisableAutomaticLineAdjustments","DisableTextureReplacement","PreserveVanillaJunctionLines"})Check((bool)Get(loaded,p),p+": saved opt-out/opt-in lost");
         Reset(s);var defaults=Fresh();
         foreach(var p in properties)Check(Equals(p.GetValue(s),p.GetValue(defaults)),p.Name+": reset is not deterministic");
+        // 0.7.1 texture default: new players start with replacement off; saved
+        // settings from earlier versions without a stored choice keep it on.
+        var migrate=T.GetMethod("MigrateTextureDefault",BindingFlags.NonPublic|BindingFlags.Instance);
+        object Migrated(bool saved,bool stored,bool? loaded){var m=Fresh();if(loaded.HasValue)Set(m,"DisableTextureReplacement",loaded.Value);migrate.Invoke(m,new object[]{saved,stored});return m;}
+        Check((bool)Get(Fresh(),"DisableTextureReplacement"),"New settings must start with surface replacement disabled");
+        var newPlayer=Migrated(false,false,null);Check((bool)Get(newPlayer,"DisableTextureReplacement")&&(int)Get(newPlayer,"TextureDefaultVersion")==1,"New player lost the off default");
+        var oldDefault=Migrated(true,false,null);Check(!(bool)Get(oldDefault,"DisableTextureReplacement")&&(int)Get(oldDefault,"TextureDefaultVersion")==1,"Existing player without a stored choice lost replacement");
+        Check((bool)Get(Migrated(true,true,true),"DisableTextureReplacement"),"Stored opt-out was overwritten");
+        Check(!(bool)Get(Migrated(true,true,false),"DisableTextureReplacement"),"Stored opt-in was overwritten");
+        Set(oldDefault,"DisableTextureReplacement",true);migrate.Invoke(oldDefault,new object[]{true,false});Check((bool)Get(oldDefault,"DisableTextureReplacement"),"Texture default migration ran twice");
         var culture=System.Globalization.CultureInfo.CurrentCulture;
         try
         {
