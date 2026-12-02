@@ -7,7 +7,6 @@ This update supports Cities: Skylines II 1.7 and makes markings redraw faster af
 - The crosswalk tools open and edit crosswalks again.
 - Vanilla zebra crossings stay hidden under Curbside crossings without flickering.
 - Curbside's faster change detection is active again. On 1.7 it had fallen back to slower general paths.
-- The custom pavement textures replace the updated 1.7 Pavement Surface areas.
 
 ## Faster redraws after edits
 
@@ -27,7 +26,7 @@ This update supports Cities: Skylines II 1.7 and makes markings redraw faster af
 
 ## Known limitations
 
-- On 1.7, one Pavement Surface sidewalk material can stay vanilla. The new textures are verified at full texture quality only.
+- Texture replacement is not fully working on 1.7. Some Pavement Surface sidewalk areas can stay vanilla, and the textures are verified at full texture quality only. Until this is fixed, turn on **Disable surface texture replacements** in Options → The Curbside Mod → Textures.
 - Curbside-styled previews while building new roads are not included.
 
 ---
