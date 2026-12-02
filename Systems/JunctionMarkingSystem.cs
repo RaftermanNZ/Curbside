@@ -75,6 +75,7 @@ namespace MedianGrassReplacement.Systems
         private static readonly System.Collections.Generic.HashSet<Entity> RequestedNodes = new System.Collections.Generic.HashSet<Entity>();
 
         private readonly System.Collections.Generic.HashSet<Entity> _nodeWork = new System.Collections.Generic.HashSet<Entity>();
+        private int _editNodes;
 
         internal static void RequestNodeRefresh(Entity node) { RequestedNodes.Add(node); }
 
@@ -428,13 +429,13 @@ namespace MedianGrassReplacement.Systems
 
         protected override void OnUpdate()
         {
-            long started=ModDiagnostics.RuntimeCosts.Begin();
+            long started=ModDiagnostics.RuntimeCosts.Begin();long editStart=System.Diagnostics.Stopwatch.GetTimestamp();
             // This system only changes line visibility/ownership tags. It does
             // not write Node, Road, ConnectedEdge, Temp or Deleted topology.
             // Cache integer counts only; structural line-tag edits retain no
             // borrowed buffers or native component views in the memo.
             _junctionReadBatch.Clear();
-            try{UpdatePerformanceCore();}finally{_junctionReadBatch.Clear();ModDiagnostics.RuntimeCosts.End("JunctionMarkingSystem",started);}
+            try{UpdatePerformanceCore();}finally{_junctionReadBatch.Clear();EditRedrawTimer.Report("junction",_editNodes,0,editStart);_editNodes=0;ModDiagnostics.RuntimeCosts.End("JunctionMarkingSystem",started);}
         }
         private void UpdatePerformanceCore()
         {
@@ -473,7 +474,7 @@ namespace MedianGrassReplacement.Systems
             if(World.GetExistingSystemManaged<CurbLineEmissionSystem>()?.UsesMarkingSpecificChanges != true)
                 using (var nodes = _changedNodes.ToEntityArray(Allocator.Temp)) foreach (var node in nodes) _nodeWork.Add(node);
 
-            bool nodeChange = _nodeWork.Count > 0;
+            bool nodeChange = _nodeWork.Count > 0;_editNodes=_nodeWork.Count;
 
             _lines.ResetFilter();
 

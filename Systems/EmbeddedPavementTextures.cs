@@ -154,14 +154,15 @@ namespace MedianGrassReplacement.Systems
         internal static bool Matches(string target, int level, byte[] pixels)
         {
             if (pixels == null || level < 0 || level > 4 || pixels.Length != (2048 >> level) * (2048 >> level) * 4) return false;
-            string[] expected;
+            string[] expected, current;
             switch (target)
             {
-                case "Pavement Surface 01": expected = Road; break;
-                case "Pavement Surface 02": expected = Sidewalk; break;
+                case "Pavement Surface 01": expected = Road; current = Road17; break;
+                case "Pavement Surface 02": expected = Sidewalk; current = Sidewalk17; break;
                 default: return false;
             }
-            return Fingerprint(pixels) == expected[level];
+            string actual = Fingerprint(pixels);
+            return actual == expected[level] || level < current.Length && actual == current[level];
         }
 
         internal static string Fingerprint(byte[] pixels)
@@ -195,6 +196,13 @@ namespace MedianGrassReplacement.Systems
             "7ce954b169b9f5b44411ea706587e1754d1bb0c6274d62bdf8765c2491f2cddf",
             "2647fb73234c508d1b37f91bbf9cbe6f4ae2942f9b535c87c5ebbe759fd2d974",
             "6bb688e8956cea2e9846b6887b4c0ed46b899d03cea88492ae2931bf61d8e968" };
+        // Game 1.7.0f1 replaced both originals. Recorded from the installed
+        // native textures after the identity and layout checks passed; only
+        // full texture quality (level 0) has been measured so far.
+        private static readonly string[] Road17 = {
+            "bc8e1b13e5abb11a69b9075afbbbda268b422171efd3be05f9eb6737dea458c1" };
+        private static readonly string[] Sidewalk17 = {
+            "c6bf6950c3ac2683c12604e4662cbaada84539366383e8667bd1642d68676ea7" };
         private static readonly string[] Sidewalk = {
             "de2d752f5c5cdaea25dd90b2166a7b6bed05a50a16a00f926b0ff435743f27f4",
             "405d886d108cd21dd8a3f9fec690945900afa5f3e57887f88c04ba960aa0c858",

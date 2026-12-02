@@ -134,7 +134,8 @@ namespace MedianGrassReplacement.Systems
         private readonly Queue<Entity> _retryOrder=new Queue<Entity>();
         private readonly Dictionary<Entity,int> _clipRetries=new Dictionary<Entity,int>();
         private readonly Dictionary<Entity,float> _retryDue=new Dictionary<Entity,float>();
-        private void Defer(Entity source,float delay=.1f){if(_deferred.Add(source)){_retryOrder.Enqueue(source);_retryDue[source]=UnityEngine.Time.realtimeSinceStartup+delay;}}
+        private int _editProcessed;
+        private void Defer(Entity source,float delay=.1f,string reason="other"){EditRedrawTimer.Count("defer."+reason);EditRedrawTimer.Max("deferDelayMaxS",delay);if(_deferred.Add(source)){_retryOrder.Enqueue(source);_retryDue[source]=UnityEngine.Time.realtimeSinceStartup+delay;}}
         private bool IsCrossing(Entity source)
             => EntityManager.HasComponent<Game.Net.PedestrianLane>(source)
                 && (EntityManager.GetComponentData<Game.Net.PedestrianLane>(source).m_Flags & PedestrianLaneFlags.Crosswalk) != 0;
@@ -436,7 +437,7 @@ namespace MedianGrassReplacement.Systems
 
             if (!Alive(owner)) { Remove(source); return; }
 
-            if (EntityManager.HasComponent<Game.Tools.Hidden>(owner)) { Defer(source); return; }
+            if (EntityManager.HasComponent<Game.Tools.Hidden>(owner)) { Defer(source,.1f,"hiddenOwner"); return; }
 
             Entity prefabEntity = World.GetOrCreateSystemManaged<CrosswalkVisualSystem>().Original(EntityManager.GetComponentData<PrefabRef>(source).m_Prefab);
 
@@ -531,7 +532,7 @@ namespace MedianGrassReplacement.Systems
             if(preserveNative&&!medianOwned&&!nativeColorChanged){Remove(source);return;}
             if (!crossing && !(center&&automatic) && !yellow && !medianOwned && !adaptEdge && !nativeColorChanged) { Remove(source); return; }
 
-            if (!_replacements.ContainsKey(source) && EntityManager.HasComponent<Game.Tools.Hidden>(source)) { Defer(source); return; }
+            if (!_replacements.ContainsKey(source) && EntityManager.HasComponent<Game.Tools.Hidden>(source)) { Defer(source,.1f,"hiddenSource"); return; }
 
             _deferred.Remove(source);_retryDue.Remove(source);
 
@@ -546,7 +547,7 @@ namespace MedianGrassReplacement.Systems
 
             {
 
-                if (_white == Entity.Null) {choices.NoteSource(source,"Line choice found; white marking asset is not ready.");Defer(source);return;} // Keep zebra visible until replacement asset exists.
+                if (_white == Entity.Null) {choices.NoteSource(source,"Line choice found; white marking asset is not ready.");Defer(source,.1f,"whiteAsset");return;} // Keep zebra visible until replacement asset exists.
 
                 paintPrefab = _white;
 
@@ -597,7 +598,7 @@ namespace MedianGrassReplacement.Systems
                         _clipRetries[source]=attempts;
                         // A handful of rapid render frames must not exhaust all attempts
                         // before native geometry has finished. Retry with bounded backoff.
-                        if(attempts<=8)Defer(source,math.min(4f,.125f*(1<<attempts)));
+                        if(attempts<=8)Defer(source,math.min(4f,.125f*(1<<attempts)),"clipFit");
                         _clipFailures.Add(source);choices.NoteSource(source,attempts<=8?"Line choice found; curb clipping and native-footprint fallback failed. Retrying.":"Line choice found; geometry could not be fitted. Native paint retained.");return;
                     }
 
@@ -715,8 +716,8 @@ namespace MedianGrassReplacement.Systems
 
         protected override void OnUpdate()
         {
-            long started=ModDiagnostics.RuntimeCosts.Begin();
-            try{UpdateMeasured();}finally{ModDiagnostics.RuntimeCosts.End("IntersectionPaintSystem",started);ModDiagnostics.RuntimeCosts.Workload("IntersectionPaintSources",_replacements.Count,_backlog.Count+_sourceOrder.Count);}
+            long started=ModDiagnostics.RuntimeCosts.Begin();long editStart=System.Diagnostics.Stopwatch.GetTimestamp();
+            try{UpdateMeasured();}finally{EditRedrawTimer.Report("crossings",_editProcessed,_backlog.Count+_sourceOrder.Count+_deferred.Count,editStart);_editProcessed=0;ModDiagnostics.RuntimeCosts.End("IntersectionPaintSystem",started);ModDiagnostics.RuntimeCosts.Workload("IntersectionPaintSources",_replacements.Count,_backlog.Count+_sourceOrder.Count);}
         }
         private System.Action _beforeOwnerIntentMutation;
         private bool _ownerIntentMutated;
@@ -782,15 +783,18 @@ namespace MedianGrassReplacement.Systems
                 _maintenanceSources.Clear();
             foreach (var source in _requestedSources){pending.Add(source);_maintenanceSources.Add(source);} _requestedSources.Clear();
 
+                // Admit at most 16 due retries per frame, but look past entries
+                // that are not due yet: a long backoff must not delay the rest.
                 int retryBudget = 16;
-
-                int retryVisits=math.min(_retryOrder.Count,retryBudget);
-                while(retryVisits-->0)
+                float now=UnityEngine.Time.realtimeSinceStartup;
+                int retryVisits=math.min(_retryOrder.Count,512);
+                while(retryVisits-->0&&retryBudget>0)
                 {
                     var source=_retryOrder.Dequeue();
                     if(!_deferred.Contains(source))continue;
-                    if(_retryDue.TryGetValue(source,out float due)&&UnityEngine.Time.realtimeSinceStartup<due){_retryOrder.Enqueue(source);continue;}
-                    _deferred.Remove(source);_retryDue.Remove(source);pending.Add(source);
+                    if(_retryDue.TryGetValue(source,out float due)&&now<due){_retryOrder.Enqueue(source);continue;}
+                    retryBudget--;
+                    _deferred.Remove(source);_retryDue.Remove(source);pending.Add(source);EditRedrawTimer.Count("retryAdmitted");
                 }
                 var affected = _affected; affected.Clear();
                 // One certificate epoch per existing notification phase. Keep
@@ -991,6 +995,7 @@ namespace MedianGrassReplacement.Systems
                 }
 
                 watch.Stop();
+                _editProcessed = processed;
 
                 if (_initial) Mod.Debug($"Intersection paint: {_replacements.Count} native sources replaced; explicit crossing choices reconciled.");
 
