@@ -46,8 +46,7 @@ namespace MedianGrassReplacement.Systems
         private readonly System.Collections.Generic.HashSet<Entity> _hiddenCandidates = new System.Collections.Generic.HashSet<Entity>();
         private EntityQuery _hiddenStructuralChanges, _hiddenOwnerChanges;
         private bool _hiddenOwnersReady, _ownsHiddenStructuralQuery, _ownsHiddenOwnerQuery;
-        private static readonly bool HiddenLookupSupported = typeof(EntityQuery).Module.ModuleVersionId
-            == new Guid("bfb47e8c-9b6e-4acf-8c6d-c80a7bff1c41");
+        private static readonly bool HiddenLookupSupported = ReviewedRuntime.Entities(typeof(EntityQuery).Module.ModuleVersionId);
         private delegate void HiddenQueryVersionSetter(ref EntityQuery query, uint version);
         private static readonly HiddenQueryVersionSetter SetHiddenQueryVersion = CreateHiddenQueryVersionSetter();
         private static HiddenQueryVersionSetter CreateHiddenQueryVersionSetter()

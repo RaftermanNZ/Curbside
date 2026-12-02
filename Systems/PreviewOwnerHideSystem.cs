@@ -289,7 +289,12 @@ namespace MedianGrassReplacement.Systems
 
         protected override void OnUpdate()
         {
-            if (Mod.Saving) return;
+            // Native tools keep regenerating Temp copies while a save is in
+            // progress (an autosave while the cursor moves). With the paint
+            // hold this job only sets the render bit on Temp actors, which are
+            // never serialized, and no frame runs inside the Serialize update,
+            // so keep hiding them; otherwise hidden lines show until save end.
+            if (Mod.Saving && !GeneratedVisualSaveSystem.HoldsPaint(World)) return;
             bool anyLanes = !lanes.IsEmptyIgnoreFilter, anyObjects = !objects.IsEmptyIgnoreFilter;
             if (!anyLanes && !anyObjects) return;
             // Parallel writers cannot grow; reserve for every candidate this pass.

@@ -217,13 +217,33 @@ namespace MedianGrassReplacement.Systems
             PlanPaintHold();
             // The paint hold supersedes the narrower road-line retention.
             if(!paintHoldPlanned)BeginMarkingRetention();
+            string kinds;
             using(var snapshot=_visuals.ToEntityArray(Allocator.Temp))
             using(var candidates=new NativeList<Entity>(snapshot.Length,Allocator.Temp))
             {
                 CopyRetirementCandidates(snapshot,candidates);
+                kinds=DescribeRetirement(candidates.AsArray());
                 RetireEarlyMarkingCandidates(candidates.AsArray());
             }
-            Mod.Log.Info("Save visual retirement queued before native GPU-frame wait: count="+earlyRetired.Count);
+            Mod.Log.Info("Save visual retirement queued before native GPU-frame wait: count="+earlyRetired.Count+kinds);
+        }
+        // Which kinds leave the scene at save start (empty when nothing does).
+        private string DescribeRetirement(NativeArray<Entity> entities)
+        {
+            if(entities.Length==0)return "";
+            int preview=0,temp=0,paint=0,wires=0,poles=0,lamps=0,other=0;
+            foreach(var entity in entities)
+            {
+                if(!EntityManager.Exists(entity)){other++;continue;}
+                if(EntityManager.HasComponent<MGRTemporaryPreviewPaint>(entity))preview++;
+                else if(EntityManager.HasComponent<Game.Tools.Temp>(entity))temp++;
+                else if(EntityManager.HasComponent<MGRCurbMarking>(entity)||EntityManager.HasComponent<MGRIntersectionPaint>(entity))paint++;
+                else if(EntityManager.HasComponent<MGRSignalWire>(entity))wires++;
+                else if(EntityManager.HasComponent<MGRVisualPowerlineRuntime>(entity))poles++;
+                else if(EntityManager.HasComponent<MGRSignalLuminaireRuntime>(entity))lamps++;
+                else other++;
+            }
+            return " (previewActors="+preview+" tempPaint="+temp+" paint="+paint+" signalWires="+wires+" powerlines="+poles+" lamps="+lamps+" other="+other+")";
         }
         private void RetireEarlyMarkingCandidates(NativeArray<Entity> entities)
         {

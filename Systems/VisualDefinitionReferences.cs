@@ -12,8 +12,7 @@ namespace MedianGrassReplacement.Systems
         private readonly HashSet<Entity> referenceValues=new HashSet<Entity>();
         private readonly List<DefinitionReference> referenceMatches=new List<DefinitionReference>();
         private int referenceTargetRevision;
-        private static readonly bool ReferenceChunksSupported=typeof(EntityQuery).Module.ModuleVersionId
-            ==new Guid("bfb47e8c-9b6e-4acf-8c6d-c80a7bff1c41");
+        private static readonly bool ReferenceChunksSupported=ReviewedRuntime.Entities(typeof(EntityQuery).Module.ModuleVersionId);
 
         private void DefinitionReferenceTargetsChanged()
         {

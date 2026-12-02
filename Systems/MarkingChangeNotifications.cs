@@ -17,8 +17,7 @@ namespace MedianGrassReplacement.Systems
     internal sealed class MarkingChangeNotifications
     {
         internal static readonly bool Supported =
-            typeof(Road).Module.ModuleVersionId == new Guid("46198354-d4f9-4d23-bf32-7e3c085d8b92")
-            && typeof(EntityQuery).Module.ModuleVersionId == new Guid("bfb47e8c-9b6e-4acf-8c6d-c80a7bff1c41");
+            ReviewedRuntime.GameAndEntities(typeof(Road).Module.ModuleVersionId, typeof(EntityQuery).Module.ModuleVersionId);
         private static readonly ComponentType[] GeometryFilter={ComponentType.ReadOnly<EdgeGeometry>(),ComponentType.ReadOnly<Composition>()};
         private static readonly ComponentType[] TopologyFilter={ComponentType.ReadOnly<Node>(),ComponentType.ReadOnly<ConnectedEdge>()};
         private readonly EntityQuery geometry, topology, owners, inputs, events;

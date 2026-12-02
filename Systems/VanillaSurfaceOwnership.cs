@@ -97,6 +97,24 @@ namespace MedianGrassReplacement.Systems
             areaMaterials[material]=source;
         }
         internal IEnumerable<Material> AreaMaterials=>areaMaterials.Keys;
+        // Why an area-batch material stays native (warning text only).
+        internal string DescribeArea(Material material,Texture current)
+        {
+            if(material==null)return "no material";
+            if(!areaMaterials.TryGetValue(material,out var source))
+            {
+                if(!areas.TryGetValue(material.name,out var named))return "no catalogued area prefab";
+                return "not bound to its renderer batch (ambiguous="+named.Ambiguous+" builtin="+AreaBuiltin(named.Prefab)+" template="+(material==named.OriginalMaterial)+")";
+            }
+            if(!NativeAreaMaterialPolicy.Admits(source.Prefab.name,material.name,material.shader?.name,AreaBuiltin(source.Prefab),source.Ambiguous,true,material==source.OriginalMaterial))
+                return "policy rejected (ambiguous="+source.Ambiguous+" builtin="+AreaBuiltin(source.Prefab)+" shader="+material.shader?.name+")";
+            if(current==null)return "no current texture";
+            if(source.HasTextureReference)return source.TextureAsset==null?"texture asset missing":SameLoadedNativeTexture(source.TextureAsset,current)?"eligible":"texture asset not loaded or replaced";
+            if(source.OriginalMaterial==null||source.OriginalTexture==null)return "no original texture";
+            if(current!=source.OriginalTexture)return "current texture is not the original";
+            if(source.TextureAsset!=null&&SameLoadedNativeTexture(source.TextureAsset,current))return "eligible";
+            return embedded.Describe(source.Prefab,source.OriginalMaterial,current);
+        }
         internal bool IsTargetAreaMaterial(Material material)=>material!=null
             &&areaMaterials.TryGetValue(material,out var source)&&source.Prefab!=null
             &&NativeAreaMaterialPolicy.Admits(source.Prefab.name,material.name,material.shader?.name,

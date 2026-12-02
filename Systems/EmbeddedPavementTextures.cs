@@ -19,7 +19,9 @@ namespace MedianGrassReplacement.Systems
         {
             internal string Target;
             internal uint Version;
-            internal bool Approved;
+            internal bool Approved, Done;
+            internal int Level;
+            internal string Fingerprint;
         }
 
         private readonly Dictionary<Texture, Entry> entries = new Dictionary<Texture, Entry>();
@@ -86,7 +88,7 @@ namespace MedianGrassReplacement.Systems
             int level = Mathf.Clamp(QualitySettings.globalTextureMipmapLimit, 0, 4);
             int size = 2048 >> level;
             int generation = epoch;
-            var entry = new Entry { Target = prefab.name, Version = texture.updateCount };
+            var entry = new Entry { Target = prefab.name, Version = texture.updateCount, Level = level };
             entries.Add(current, entry);
             pending = true;
             RenderTexture copy = null;
@@ -118,17 +120,18 @@ namespace MedianGrassReplacement.Systems
                         }
                     }
                     if (generation != epoch) return;
-                    if (pixels == null) { pending = false; ready?.Invoke(); return; }
+                    if (pixels == null) { pending = false; entry.Done = true; ready?.Invoke(); return; }
                     var ownedPixels = pixels;
                     Task.Run(() =>
                     {
                         bool approved = false;
-                        try { approved = Matches(entry.Target, level, ownedPixels); }
+                        try { entry.Fingerprint = Fingerprint(ownedPixels); approved = Matches(entry.Target, level, ownedPixels); }
                         catch (Exception) { /* Fail closed on hashing errors. */ }
                         context.Post(_ =>
                         {
                             if (generation != epoch) return;
                             pending = false;
+                            entry.Done = true;
                             entry.Approved = approved && texture != null && texture.updateCount == entry.Version;
                             ready?.Invoke();
                         }, null);
@@ -158,8 +161,32 @@ namespace MedianGrassReplacement.Systems
                 case "Pavement Surface 02": expected = Sidewalk; break;
                 default: return false;
             }
+            return Fingerprint(pixels) == expected[level];
+        }
+
+        internal static string Fingerprint(byte[] pixels)
+        {
             using (var hash = SHA256.Create())
-                return BitConverter.ToString(hash.ComputeHash(pixels)).Replace("-", "").ToLowerInvariant() == expected[level];
+                return BitConverter.ToString(hash.ComputeHash(pixels)).Replace("-", "").ToLowerInvariant();
+        }
+
+        // Which check keeps a pavement original native. Reads state only; never
+        // starts a verification. Used for the unmatched-material warning.
+        internal string Describe(AreaPrefab prefab, Material template, Texture current)
+        {
+            if (!NativeContext(prefab, template)) return "native prefab/material identity not found";
+            if (!(current is Texture2D texture)) return "no 2D texture";
+            if (persistent == null || !persistent(texture)) return "texture is not a persistent asset";
+            if (template.GetTexture("_BaseColorMap") != current) return "texture differs from the native template";
+            if (texture.width != 2048 || texture.height != 2048 || texture.format != TextureFormat.DXT1
+                || texture.mipmapCount != 12 || texture.filterMode != FilterMode.Trilinear
+                || texture.wrapMode != TextureWrapMode.Repeat || texture.mipMapBias != 0f)
+                return "texture layout " + texture.width + "x" + texture.height + " " + texture.format + " mips=" + texture.mipmapCount
+                    + " filter=" + texture.filterMode + " wrap=" + texture.wrapMode + " bias=" + texture.mipMapBias;
+            if (!entries.TryGetValue(current, out var known)) return "verification not started";
+            if (!known.Done) return "verification pending";
+            if (known.Approved) return known.Target == prefab.name && known.Version == texture.updateCount ? "verified" : "texture changed since verification";
+            return known.Fingerprint == null ? "GPU readback failed" : "fingerprint differs (level=" + known.Level + " sha256=" + known.Fingerprint + ")";
         }
 
         private static readonly string[] Road = {

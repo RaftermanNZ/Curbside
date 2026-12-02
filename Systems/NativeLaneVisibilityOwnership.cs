@@ -97,8 +97,7 @@ namespace MedianGrassReplacement.Systems
         internal static bool SupportsModule(Guid module, Guid entities)
             => (module == new Guid("e15551e9-3dea-4855-8dde-1da3cea7d7ef")
                 && entities == new Guid("3d6b23ae-b281-44a6-a5f4-cbd5fd3d75e6"))
-            || (module == new Guid("46198354-d4f9-4d23-bf32-7e3c085d8b92")
-                && entities == new Guid("bfb47e8c-9b6e-4acf-8c6d-c80a7bff1c41"));
+            || ReviewedRuntime.GameAndEntities(module, entities);
 
         internal static void Install(World world)
         {

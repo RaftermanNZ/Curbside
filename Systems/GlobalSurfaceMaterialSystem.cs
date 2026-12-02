@@ -373,7 +373,7 @@ namespace MedianGrassReplacement.Systems
                         +" tracked="+tracked+" texture="+(current!=null?current.name:"none")+" enabled="+Mod.Settings.SurfaceTexturesOnAssets);
                 }
         }
-        private string _lastReport;
+        private string _lastReport,_lastUnmatched;
         private bool ApplyParkingAtlas(Material material,out bool roadApplied,out bool walkApplied)
         {
             roadApplied=walkApplied=false;
@@ -435,13 +435,16 @@ namespace MedianGrassReplacement.Systems
                 if(kind==4&&road!=null)roadApplied=ApplyProperty(material,"_BaseColorMap",road,1);
                 if((kind==2||kind==3)&&walk!=null)walkApplied=ApplyProperty(material,"_BaseColorMap",walk,2);
                 if(roadApplied)roads++;if(walkApplied)walks++;
-                if(!roadApplied&&!walkApplied&&candidates.Count<12)candidates.Add(material.name);
+                if(!roadApplied&&!walkApplied&&candidates.Count<12)candidates.Add(material.shader.name.IndexOf("AreaDecalShader",StringComparison.Ordinal)>=0
+                    ?material.name+" ["+_vanilla.DescribeArea(material,material.HasProperty("_BaseColorMap")?material.GetTexture("_BaseColorMap"):null)+"]":material.name);
             }
             }finally{_vanilla.End();}
             ApplyUv();
             _appliedSidewalkRepeats = SidewalkRepeatPolicy.Repeats(Mod.Settings.SidewalkSurfaceTiling);
-            Status="Global surfaces: "+roads+" road and "+walks+" sidewalk material(s). Cache "+_textures.Count+" textures, "+(_bytes/1048576)+" MiB estimate (GPU/native overhead extra). "+string.Join(" ",errors);if(Status==_lastReport)return;_lastReport=Status;Mod.Log.Info(Status);
-            if((road!=null&&roads==0||walk!=null&&walks==0)&&candidates.Count>0)Mod.Log.Warn("Global surface unmatched network materials: "+string.Join(", ",candidates));
+            Status="Global surfaces: "+roads+" road and "+walks+" sidewalk material(s). Cache "+_textures.Count+" textures, "+(_bytes/1048576)+" MiB estimate (GPU/native overhead extra). "+string.Join(" ",errors);if(Status!=_lastReport){_lastReport=Status;Mod.Log.Info(Status);}
+            string unmatched=(road!=null&&roads==0||walk!=null&&walks==0)&&candidates.Count>0?"Global surface unmatched network materials: "+string.Join(", ",candidates):null;
+            // Area reasons advance as pavement verification completes; log each once.
+            if(unmatched!=null&&unmatched!=_lastUnmatched)Mod.Log.Warn(unmatched);_lastUnmatched=unmatched;
         }
         protected override void OnGamePreload(Purpose purpose,GameMode mode){Restore(true);_vanilla.Clear();_active=false;_disabledRestored=false;_refresh=true;_discover=false;base.OnGamePreload(purpose,mode);}
         protected override void OnGameLoadingComplete(Purpose purpose,GameMode mode){base.OnGameLoadingComplete(purpose,mode);_active=(mode&GameMode.GameOrEditor)!=GameMode.None;_refresh=true;}

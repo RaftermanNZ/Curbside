@@ -59,6 +59,8 @@ try{
  }
  foreach($type in $rehide.Keys){if((Calls (Method $a $type $rehide[$type]) 'RehideWhileSaving').Count -ne 1){Fail "$type.$($rehide[$type]) must re-hide its native items once while saving"}}
  if((Calls (Method $a $save 'RehideWhileSaving') 'HoldsPaint').Count -ne 1){Fail 'RehideWhileSaving must act only while the paint hold is planned'}
+ # Tool preview hiding (Temp render bit only) keeps running while the hold is planned.
+ if((Calls (Method $a 'MedianGrassReplacement.Systems.PreviewOwnerHideSystem' 'OnUpdate') 'HoldsPaint').Count -ne 1){Fail 'PreviewOwnerHideSystem.OnUpdate must keep hiding tool previews only while the paint hold is planned'}
  # 5. Exactly the derived tags the old path removed from native entities.
  $holdType=$a.MainModule.GetType($save)
  $stripped=@($holdType.Methods|Where-Object Name -eq 'HoldPaint'|ForEach-Object {$_.Body.Instructions}|Where-Object {$_.Operand -is [Mono.Cecil.GenericInstanceMethod] -and $_.Operand.Name -eq 'Strip'}|ForEach-Object {$_.Operand.GenericArguments[0].Name})

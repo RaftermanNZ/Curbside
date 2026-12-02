@@ -10,8 +10,7 @@ namespace MedianGrassReplacement.Systems
     // Nothing is reused across End/Begin, structural changes or job scheduling.
     internal sealed class PaintInputReadScope
     {
-        internal static readonly bool Supported = typeof(Entity).Assembly.ManifestModule.ModuleVersionId
-            == new Guid("bfb47e8c-9b6e-4acf-8c6d-c80a7bff1c41");
+        internal static readonly bool Supported = ReviewedRuntime.Entities(typeof(Entity).Assembly.ManifestModule.ModuleVersionId);
         private const int MaximumLocations = 4096;
         private const int MaximumChunksPerType = 64;
         private readonly Dictionary<Entity, EntityStorageInfo> locations = new Dictionary<Entity, EntityStorageInfo>();

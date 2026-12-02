@@ -80,6 +80,14 @@ namespace MedianGrassReplacement.Systems
         private readonly ManagedWorkQueue<Entity> _sourceOrder=new ManagedWorkQueue<Entity>();
 
         private readonly HashSet<Entity> _pending = new HashSet<Entity>(), _affected = new HashSet<Entity>();
+        // Sources queued by this frame's network edits, requests and due retries
+        // (not background discovery), and the order they are reconciled in.
+        private readonly HashSet<Entity> _editWork = new HashSet<Entity>();
+        private readonly List<Entity> _editOrder = new List<Entity>();
+        // A junction edit can queue dozens of sources; lined crossings are the
+        // slowest. Finish edit work in the frame it arrives so crossings do not
+        // redraw a few frames after the rest of the junction.
+        private const double EditBudgetMs = 6;
 
         private readonly HashSet<Entity> _clipFailures = new HashSet<Entity>();
 
@@ -127,6 +135,27 @@ namespace MedianGrassReplacement.Systems
         private readonly Dictionary<Entity,int> _clipRetries=new Dictionary<Entity,int>();
         private readonly Dictionary<Entity,float> _retryDue=new Dictionary<Entity,float>();
         private void Defer(Entity source,float delay=.1f){if(_deferred.Add(source)){_retryOrder.Enqueue(source);_retryDue[source]=UnityEngine.Time.realtimeSinceStartup+delay;}}
+        private bool IsCrossing(Entity source)
+            => EntityManager.HasComponent<Game.Net.PedestrianLane>(source)
+                && (EntityManager.GetComponentData<Game.Net.PedestrianLane>(source).m_Flags & PedestrianLaneFlags.Crosswalk) != 0;
+        // This frame's edit work, crossings first, ahead of background order.
+        // Not used for the first pass after a load or catalog change, which
+        // keeps the ordinary budget. Sources still left in _sourceOrder are
+        // skipped by the ordinary loop through _processedClicks.
+        private void ProcessEditWork(System.Diagnostics.Stopwatch watch, ref int processed)
+        {
+            if (_initial || _editWork.Count == 0) { _editWork.Clear(); return; }
+            _editOrder.Clear();
+            foreach (var source in _editWork) if (!_processedClicks.Contains(source) && Alive(source) && IsCrossing(source)) _editOrder.Add(source);
+            foreach (var source in _editWork) if (!_processedClicks.Contains(source) && (!Alive(source) || !IsCrossing(source))) _editOrder.Add(source);
+            _editWork.Clear();
+            foreach (var source in _editOrder)
+            {
+                if (processed >= 128 || processed >= 8 && watch.Elapsed.TotalMilliseconds >= EditBudgetMs) break;
+                Reconcile(source); _processedClicks.Add(source); processed++;
+            }
+            _editOrder.Clear();
+        }
         private readonly JunctionReadBatch<Entity> _queuedOwnerBatch = new JunctionReadBatch<Entity>();
         private void QueueOwnerPaint(Entity owner,HashSet<Entity> pending)
         {
@@ -854,6 +883,8 @@ namespace MedianGrassReplacement.Systems
                 }
                 // Observe before integrity maintenance. Otherwise its old blanket
                 // dependency completion would make the readiness gate too late.
+                _editWork.Clear();
+                foreach (var source in pending) _editWork.Add(source);
                 bool backgroundReady = _sourceDiscovery == null
                     || _sourceDiscovery.TryCollect(_discoverySources, _initial);
 
@@ -950,6 +981,7 @@ namespace MedianGrassReplacement.Systems
                 // remain first, at most eight total priority visits are allowed,
                 // and ordinary work keeps its existing remainder of the budget.
                 ProcessSavedCrosswalkPriority(ref processed);
+                ProcessEditWork(watch, ref processed);
                 while(_sourceOrder.Count>0)
                 {
                     if(processed>=128||(processed>=8&&watch.Elapsed.TotalMilliseconds>=2))break;

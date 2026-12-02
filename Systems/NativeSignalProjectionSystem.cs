@@ -21,8 +21,7 @@ namespace MedianGrassReplacement.Systems
     [DisableAutoCreation]
     public partial class NativeSignalProjectionSystem : GameSystemBase, IPreSerialize
     {
-        internal static bool Supported => typeof(Temp).Module.ModuleVersionId
-            == new Guid("46198354-d4f9-4d23-bf32-7e3c085d8b92");
+        internal static bool Supported => ReviewedRuntime.Game(typeof(Temp).Module.ModuleVersionId);
         private struct Lease
         {
             internal Entity Source, Owner, Original;
