@@ -88,6 +88,11 @@ namespace MedianGrassReplacement.Systems
         // slowest. Finish edit work in the frame it arrives so crossings do not
         // redraw a few frames after the rest of the junction.
         private const double EditBudgetMs = 6;
+        // A lined crossing curb fit can cost 10-15 ms on its own. Outside the
+        // catch-up after a load or full refresh, check the frame budget after
+        // every source so several fits cannot land in one frame.
+        private bool _catchUp = true;
+        private int MinimumPerFrame => _catchUp ? 8 : 1;
 
         private readonly HashSet<Entity> _clipFailures = new HashSet<Entity>();
 
@@ -151,7 +156,7 @@ namespace MedianGrassReplacement.Systems
             _editWork.Clear();
             foreach (var source in _editOrder)
             {
-                if (processed >= 128 || processed >= 8 && watch.Elapsed.TotalMilliseconds >= EditBudgetMs) break;
+                if (processed >= 128 || processed >= MinimumPerFrame && watch.Elapsed.TotalMilliseconds >= EditBudgetMs) break;
                 Reconcile(source); _processedClicks.Add(source); processed++;
             }
             _editOrder.Clear();
@@ -794,13 +799,13 @@ namespace MedianGrassReplacement.Systems
             {
 
                 if (_refresh) { _initial = true; _refresh = false; }
-                if (_initial) _settledNative.Clear();
+                if (_initial) { _settledNative.Clear(); _catchUp = true; }
 
                 FindWhite();
 
                 var catalog=World.GetOrCreateSystemManaged<CurbLineEmissionSystem>();catalog.ObserveDefinitionsIfReady();
 
-                if(_previousCenterStyle!=Mod.Settings.CenterLineStyle||_previousYellow!=Mod.Settings.YellowCenterLines||_catalogVersion!=CurbLineEmissionSystem.CatalogRevision){_previousCenterStyle=Mod.Settings.CenterLineStyle;_previousYellow=Mod.Settings.YellowCenterLines;_catalogVersion=CurbLineEmissionSystem.CatalogRevision;_initial=true;}
+                if(_previousCenterStyle!=Mod.Settings.CenterLineStyle||_previousYellow!=Mod.Settings.YellowCenterLines||_catalogVersion!=CurbLineEmissionSystem.CatalogRevision){_previousCenterStyle=Mod.Settings.CenterLineStyle;_previousYellow=Mod.Settings.YellowCenterLines;_catalogVersion=CurbLineEmissionSystem.CatalogRevision;_initial=true;_catchUp=true;}
 
                 var watch = _updateWatch; watch.Restart();
                 var crossingVisuals = World.GetOrCreateSystemManaged<CrosswalkVisualSystem>();
@@ -993,7 +998,7 @@ namespace MedianGrassReplacement.Systems
                     if (_catalogVersion != CurbLineEmissionSystem.CatalogRevision)
                     {
                         _catalogVersion = CurbLineEmissionSystem.CatalogRevision;
-                        _initial = true; _settledNative.Clear();
+                        _initial = true; _settledNative.Clear(); _catchUp = true;
                         _sources.ResetFilter();
                         using (var all = _sources.ToEntityArray(Allocator.Temp))
                             foreach (var source in all) if (OwnerPaintCandidate(source)) pending.Add(source);
@@ -1015,13 +1020,14 @@ namespace MedianGrassReplacement.Systems
                 ProcessEditWork(watch, ref processed);
                 while(_sourceOrder.Count>0)
                 {
-                    if(processed>=128||(processed>=8&&watch.Elapsed.TotalMilliseconds>=2))break;
+                    if(processed>=128||(processed>=MinimumPerFrame&&watch.Elapsed.TotalMilliseconds>=2))break;
                     if(!_sourceOrder.Take(out var source))break;
                     if(_processedClicks.Contains(source))continue;
                     Reconcile(source);processed++;
                 }
 
                 watch.Stop();
+                if (_sourceOrder.Count == 0) _catchUp = false;
 
                 if (_initial) Mod.Debug($"Intersection paint: {_replacements.Count} native sources replaced; explicit crossing choices reconciled.");
 
