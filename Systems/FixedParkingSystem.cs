@@ -92,7 +92,11 @@ namespace MedianGrassReplacement.Systems
 
                 All = new[] { ComponentType.ReadOnly<Road>(), ComponentType.ReadOnly<Game.Net.SubLane>() },
 
-                Any = new[] { ComponentType.ReadOnly<Updated>(), ComponentType.ReadOnly<Deleted>() }
+                Any = new[] { ComponentType.ReadOnly<Updated>(), ComponentType.ReadOnly<Deleted>() },
+
+                // Preview copies never own recorded parking lanes; without this
+                // every road/bulldozer hover frame enumerated them.
+                None = new[] { ComponentType.ReadOnly<Game.Tools.Temp>() }
 
             });
 

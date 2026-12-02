@@ -15,36 +15,72 @@ namespace MedianGrassReplacement.Systems
         internal static NetLaneGeometryData WithoutPaint(NetLaneGeometryData data)
         { data.m_GameLayers=0; data.m_EditorLayers=0; return data; }
     }
+
+    // Runtime-only marker: this committed crossing's native zebra is hidden by
+    // Curbside. Not serialized (no ISerializable/IEmptySerializable), so saves
+    // are unchanged. Excluded from native LaneHiddenSystem reveal.
+    public struct MGRSuppressedCrossing : IComponentData { }
+
     public partial class CrosswalkVisualSystem : GameSystemBase
     {
         private readonly Dictionary<Entity,Entity> _copies=new Dictionary<Entity,Entity>();
         private readonly Dictionary<Entity,Entity> _reverse=new Dictionary<Entity,Entity>();
         private readonly HashSet<Entity> _sources=new HashSet<Entity>();
         private readonly HashSet<Entity> _previewSources=new HashSet<Entity>();
-        private EntityQuery _references, _networkChanges;
+        // Committed lanes currently referencing a private copy. Committed
+        // crossings are hidden with Game.Tools.Hidden instead, so this is only
+        // non-empty for in-memory state left by an older suppression path.
+        private readonly HashSet<Entity> _clonedSources=new HashSet<Entity>();
+        private EntityQuery _references, _networkChanges, _suppressed;
         protected override void OnCreate()
         {
             base.OnCreate();
             _networkChanges=GetEntityQuery(new EntityQueryDesc{All=new[]{ComponentType.ReadOnly<Updated>()},Any=new[]{ComponentType.ReadOnly<Game.Net.Edge>(),ComponentType.ReadOnly<Game.Net.Node>()}});
             _references=GetEntityQuery(new EntityQueryDesc{All=new[]{ComponentType.ReadOnly<PrefabRef>()},Options=EntityQueryOptions.IncludeDisabledEntities|EntityQueryOptions.IncludePrefab});
+            _suppressed=GetEntityQuery(ComponentType.ReadOnly<MGRSuppressedCrossing>());
         }
         protected override void OnUpdate() { }
         internal Entity Original(Entity prefab) => _reverse.TryGetValue(prefab,out var original)?original:prefab;
         private void Change(Entity source,Entity prefab)
         {
+            if(_reverse.ContainsKey(prefab)&&!EntityManager.HasComponent<Game.Tools.Temp>(source))_clonedSources.Add(source);else _clonedSources.Remove(source);
             NativeVisualInvalidation.SetPrefab(World,source,prefab);
             NativePaintProjectionSystem.SourceChanged(World,source);
         }
+        private bool OwnerHidden(Entity source)
+            => EntityManager.HasComponent<Owner>(source) && EntityManager.HasComponent<Game.Tools.Hidden>(EntityManager.GetComponentData<Owner>(source).m_Owner);
+        private void RenderChanged(Entity entity)
+        {
+            if(!EntityManager.HasComponent<BatchesUpdated>(entity))EntityManager.AddComponent<BatchesUpdated>(entity);
+            NativePaintProjectionSystem.SourceChanged(World,entity);
+        }
+        // Hide the committed crossing's zebra with the native render-only tag.
+        // The lane keeps its native prefab, so native lane matching, routing and
+        // saves see an ordinary crossing; no per-frame prefab handoff is needed.
         internal void Suppress(Entity source)
         {
             if(!EntityManager.Exists(source)||!EntityManager.HasComponent<Game.Net.PedestrianLane>(source)||!EntityManager.HasComponent<PrefabRef>(source))return;
             if((EntityManager.GetComponentData<Game.Net.PedestrianLane>(source).m_Flags&PedestrianLaneFlags.Crosswalk)==0)return;
             var current=EntityManager.GetComponentData<PrefabRef>(source).m_Prefab;
-            if(_reverse.ContainsKey(current)){TrackSource(source);return;}
+            if(EntityManager.HasComponent<Game.Tools.Temp>(source))
+            {
+                // Preview actors keep the render-definition path.
+                if(_reverse.ContainsKey(current)){TrackSource(source);return;}
+                if(!EntityManager.HasComponent<NetLaneGeometryData>(current))return;
+                TrackSource(source);
+                Change(source,SuppressedDefinition(current));
+                return;
+            }
+            // In-memory state from the previous path: return to the native prefab first.
+            if(_reverse.TryGetValue(current,out var native)){if(!EntityManager.Exists(native))return;Change(source,native);current=native;}
             if(!EntityManager.HasComponent<NetLaneGeometryData>(current))return;
             TrackSource(source);
-            Change(source,SuppressedDefinition(current));
+            bool changed=false;
+            if(!EntityManager.HasComponent<MGRSuppressedCrossing>(source)){EntityManager.AddComponent<MGRSuppressedCrossing>(source);changed=true;}
+            if(!EntityManager.HasComponent<Game.Tools.Hidden>(source)){EntityManager.AddComponent<Game.Tools.Hidden>(source);changed=true;}
+            if(changed)RenderChanged(source);
         }
+        internal bool IsSuppressed(Entity source)=>EntityManager.Exists(source)&&EntityManager.HasComponent<MGRSuppressedCrossing>(source);
         private Entity SuppressedDefinition(Entity current)
         {
             if(!_copies.TryGetValue(current,out var copy))
@@ -67,7 +103,15 @@ namespace MedianGrassReplacement.Systems
                 var current=EntityManager.GetComponentData<PrefabRef>(source).m_Prefab;
                 if(_reverse.TryGetValue(current,out var original)&&EntityManager.Exists(original))Change(source,original);
             }
-            _sources.Remove(source);_sourceOwners.Remove(source);
+            if(EntityManager.Exists(source)&&EntityManager.HasComponent<MGRSuppressedCrossing>(source))
+            {
+                EntityManager.RemoveComponent<MGRSuppressedCrossing>(source);
+                // A hidden parent keeps native ownership of the tag; native
+                // LaneHiddenSystem reveals the lane with its parent.
+                if(EntityManager.HasComponent<Game.Tools.Hidden>(source)&&!OwnerHidden(source))EntityManager.RemoveComponent<Game.Tools.Hidden>(source);
+                if(!EntityManager.HasComponent<Deleted>(source))RenderChanged(source);
+            }
+            _sources.Remove(source);_sourceOwners.Remove(source);_clonedSources.Remove(source);
         }
         internal void SuppressPreview(Entity source)
         {
@@ -86,14 +130,20 @@ namespace MedianGrassReplacement.Systems
         }
         internal void RestoreAll()
         {
-            if(_copies.Count==0)return;
+            if(_copies.Count==0&&_suppressed.IsEmptyIgnoreFilter){_clonedSources.Clear();return;}
             if(ModDiagnostics.TraceBuffer.Enabled)ModDiagnostics.TraceBuffer.Record("crosswalk.restoreAll","definitions="+_copies.Count+" sources="+_sources.Count);
             { CompleteDependency(); Dependency = default; }
-            // Save/disposal only: also find references copied by native temp or
-            // road regeneration jobs, not just the originally selected lanes.
-            using(var refs=_references.ToEntityArray(Allocator.Temp))foreach(var entity in refs)RestoreSource(entity);
-            foreach(var copy in _copies.Values)GeneratedVisualLifecycle.RetireDefinition(World, copy, _reverse[copy]);
-            _copies.Clear();_reverse.Clear();_sources.Clear();_previewSources.Clear();_sourceOwners.Clear();_networkRestored.Clear();
+            // Save/disposal only. Reveal every Curbside-hidden committed crossing.
+            if(!_suppressed.IsEmptyIgnoreFilter)
+                using(var hidden=_suppressed.ToEntityArray(Allocator.Temp))foreach(var entity in hidden)RestoreSource(entity);
+            if(_copies.Count!=0)
+            {
+                // Also find references copied by native temp or road
+                // regeneration jobs, not just the originally selected lanes.
+                using(var refs=_references.ToEntityArray(Allocator.Temp))foreach(var entity in refs)RestoreSource(entity);
+                foreach(var copy in _copies.Values)GeneratedVisualLifecycle.RetireDefinition(World, copy, _reverse[copy]);
+            }
+            _copies.Clear();_reverse.Clear();_sources.Clear();_previewSources.Clear();_sourceOwners.Clear();_networkRestored.Clear();_clonedSources.Clear();
         }
         protected override void OnDestroy(){RestoreAll();base.OnDestroy();}
     }

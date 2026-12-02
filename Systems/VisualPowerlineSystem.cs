@@ -255,7 +255,7 @@ namespace MedianGrassReplacement.Systems
 
             _upgradedRoads=GetEntityQuery(ComponentType.ReadOnly<MGRVisualPowerlineUpgrade>(),ComponentType.Exclude<Deleted>(),ComponentType.Exclude<Game.Tools.Temp>());
 
-            _deleted=GetEntityQuery(ComponentType.ReadOnly<Road>(),ComponentType.ReadOnly<Deleted>());
+            _deleted=GetEntityQuery(ComponentType.ReadOnly<Road>(),ComponentType.ReadOnly<Deleted>(),ComponentType.Exclude<Game.Tools.Temp>());
 
             _owned=GetEntityQuery(ComponentType.ReadOnly<MGRVisualPowerlineRuntime>(),ComponentType.Exclude<Deleted>());
 

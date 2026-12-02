@@ -49,6 +49,15 @@ namespace MedianGrassReplacement.Systems
         internal static bool TryBuild(EntityQueryDesc[] original, ComponentType hidden, ComponentType lane,
             ComponentType children, ComponentType pedestrian, ComponentType replaced, ComponentType manuallyHidden,
             ComponentType temporary, ComponentType deleted, out EntityQueryDesc[] filtered)
+            => TryBuild(original, hidden, lane, children, pedestrian, replaced, manuallyHidden, manuallyHidden,
+                temporary, deleted, out filtered);
+
+        // suppressedCrossing: committed crossings whose zebra Curbside hides with
+        // the native render tag. Routed pedestrian lanes otherwise stay in the
+        // reveal set, which would show the zebra again after every tool preview.
+        internal static bool TryBuild(EntityQueryDesc[] original, ComponentType hidden, ComponentType lane,
+            ComponentType children, ComponentType pedestrian, ComponentType replaced, ComponentType manuallyHidden,
+            ComponentType suppressedCrossing, ComponentType temporary, ComponentType deleted, out EntityQueryDesc[] filtered)
         {
             filtered = null;
             if (original == null || original.Length == 0) return false;
@@ -66,9 +75,9 @@ namespace MedianGrassReplacement.Systems
                 Add(result, source, Plus(source.All, children), Array.Empty<ComponentType>(), Plus(source.None));
                 Add(result, source, Plus(source.All, lane), new[] { temporary, deleted }, Plus(source.None, children));
                 Add(result, source, Plus(source.All, lane), Array.Empty<ComponentType>(),
-                    Plus(source.None, children, temporary, deleted, replaced, manuallyHidden));
+                    Plus(source.None, children, temporary, deleted, replaced, manuallyHidden, suppressedCrossing));
                 Add(result, source, Plus(source.All, lane, pedestrian), Array.Empty<ComponentType>(),
-                    Plus(source.None, children, temporary, deleted, manuallyHidden));
+                    Plus(source.None, children, temporary, deleted, manuallyHidden, suppressedCrossing));
             }
             if (result.Count == 0) return false;
             filtered = result.ToArray();
@@ -111,6 +120,7 @@ namespace MedianGrassReplacement.Systems
                 if (!NativeLaneVisibilityQuery.TryBuild(before.GetEntityQueryDescs(), ComponentType.ReadOnly<Hidden>(),
                     ComponentType.ReadOnly<Lane>(), ComponentType.ReadOnly<SubLane>(), ComponentType.ReadOnly<PedestrianLane>(),
                     ComponentType.ReadOnly<MGRReplacedPaint>(), ComponentType.ReadOnly<MGRHiddenJunctionLine>(),
+                    ComponentType.ReadOnly<MGRSuppressedCrossing>(),
                     ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>(), out var descriptions))
                 { Mod.Log.Info("Native marking visibility ownership: query shape belongs to another implementation; unchanged."); return; }
                 // Load/dispose boundary only. No query rewrite or scan runs in

@@ -73,8 +73,18 @@ namespace MedianGrassReplacement.Systems
             changed = GetEntityQuery(Description(true), ObjectDescription(true));
             CreateOwnerQueries();
             tools.EventToolChanged += ToolChanged;
+            tools.EventPrefabChanged += PrefabChanged;
             Enabled = Allowed();
         }
+        // Selecting the crosswalk upgrade keeps NetTool active; re-evaluate.
+        private void PrefabChanged(PrefabBase prefab) { if (Enabled != Allowed()) { ReleaseAndReset(); Enabled = Allowed(); } }
+        // Crosswalk drag proposal only (Curbside preview mode). Lines, decals,
+        // signals and owned paint use the owner-rule pipeline in both modes.
+        private bool CrosswalkDragActive()
+            => (drag ??= World.GetExistingSystemManaged<NativeCrosswalkDragSystem>()) != null && drag.Owns(tools.activeTool as NetToolSystem);
+        private bool CrossingActor(Entity actor)
+            => Live(actor) && EntityManager.HasComponent<PedestrianLane>(actor)
+                && (EntityManager.GetComponentData<PedestrianLane>(actor).m_Flags & PedestrianLaneFlags.Crosswalk) != 0;
         private static EntityQueryDesc Description(bool events) => new EntityQueryDesc
         {
             All = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Owner>(), ComponentType.ReadOnly<NetLane>(), ComponentType.ReadOnly<Curve>(), ComponentType.ReadOnly<LaneGeometry>(), ComponentType.ReadOnly<PrefabRef>() },
@@ -88,7 +98,8 @@ namespace MedianGrassReplacement.Systems
             None = new[] { ComponentType.ReadOnly<Game.Objects.TrafficLight>(), ComponentType.ReadOnly<Game.Objects.StreetLight>() }
         };
         private bool Allowed() => NativeSignalProjectionSystem.Supported && Mod.Settings?.CurbsidePreviews == true
-            && NativeSignalProjectionPolicy.AllowsTool(tools.activeTool?.toolID);
+            && NativeSignalProjectionPolicy.AllowsTool(tools.activeTool?.toolID)
+            && (NativeSignalProjectionPolicy.LegacyProjection || CrosswalkDragActive());
         private bool Live(Entity actor) => EntityManager.Exists(actor) && !EntityManager.HasComponent<Deleted>(actor);
         private void ToolChanged(ToolBaseSystem tool) { reportedBatch = false; ReleaseAndReset(); Enabled = Allowed(); }
         internal void ModeChanged() { reportedBatch = false; ReleaseAndReset(); Enabled = Allowed(); includeActive = Enabled; }
@@ -211,6 +222,9 @@ namespace MedianGrassReplacement.Systems
         }
         private bool ParentHidden(Entity parent) => Live(parent) && EntityManager.HasComponent<Temp>(parent)
             && (EntityManager.GetComponentData<Temp>(parent).m_Flags & TempFlags.Hidden) != 0;
+        private PreviewOwnerHideSystem ownerHide;
+        private bool OwnerRuleHidden(Entity actor)
+            => (ownerHide ??= World.GetExistingSystemManaged<PreviewOwnerHideSystem>()) != null && ownerHide.Hides(actor);
 
         private void Release(Entity actor, ref EntityCommandBuffer commands)
         {
@@ -224,12 +238,17 @@ namespace MedianGrassReplacement.Systems
             var prefab = EntityManager.GetComponentData<PrefabRef>(actor).m_Prefab;
             if (lease.Prefab && prefab == lease.AppliedPrefab)
                 writes[actor] = new TemporaryPreviewWrite { Prefab = lease.NativePrefab };
-            if (!lease.Hidden || !NativeSignalProjectionPolicy.CanRelease(temp, owner, lease.Original, lease.Owner, lease.Flags, ParentHidden(owner))) return;
+            // The owner-rule bit belongs to PreviewOwnerHideSystem; never reveal it here.
+            if (!lease.Hidden || OwnerRuleHidden(actor)
+                || !NativeSignalProjectionPolicy.CanRelease(temp, owner, lease.Original, lease.Owner, lease.Flags, ParentHidden(owner))) return;
             EntityManager.SetComponentData(actor, NativeSignalProjectionPolicy.Release(temp));
             if (!EntityManager.HasComponent<BatchesUpdated>(actor)) commands.AddComponent<BatchesUpdated>(actor);
         }
         private void Project(Entity actor, ref EntityCommandBuffer commands)
         {
+            // Drag-proposal scope: only native crossing previews.
+            if (!NativeSignalProjectionPolicy.LegacyProjection && !CrossingActor(actor))
+            { if (leases.TryGet(actor, out _)) Release(actor, ref commands); return; }
             if (!Live(actor) || !EntityManager.HasComponent<Temp>(actor)) { paintOwnerWatch.Remove(actor); RemoveReplacement(actor); Forget(actor); drag?.RemovePreview(actor); return; }
             var temp = EntityManager.GetComponentData<Temp>(actor);
             if (!OriginalOwner(actor, out var parent, out var original)
@@ -243,11 +262,23 @@ namespace MedianGrassReplacement.Systems
             bool ownedSuppression = leases.TryGet(actor, out var existing) && existing.Source == source
                 && existing.Owner == parent && existing.Original == temp.m_Original
                 && existing.Hidden && existing.Flags == temp.m_Flags;
-            bool visible = ((temp.m_Flags & TempFlags.Hidden) == 0 || ownedSuppression) && !ParentHidden(parent);
+            // Hidden by the committed owner's rule (PreviewOwnerHideSystem): still a
+            // visible role for replacement and proposal purposes.
+            bool ownerHidden = OwnerRuleHidden(actor);
+            bool visible = ((temp.m_Flags & TempFlags.Hidden) == 0 || ownedSuppression || ownerHidden) && !ParentHidden(parent);
             if (!visible) drag?.RemovePreview(actor);
             bool proposal = visible && (source == Entity.Null || !EntityManager.HasComponent<CarLane>(source)
                 && !EntityManager.HasComponent<ParkingLane>(source) && !EntityManager.HasComponent<TrackLane>(source))
                 && drag?.TryPreview(actor, source, out proposed) == true;
+            if (proposal && ownerHidden)
+            {
+                // A crosswalk drag proposal shows the result being applied,
+                // including a restored zebra; it owns this actor's appearance.
+                World.GetExistingSystemManaged<PreviewOwnerHideSystem>()?.Forget(actor);
+                temp.m_Flags &= ~TempFlags.Hidden; EntityManager.SetComponentData(actor, temp);
+                if (!EntityManager.HasComponent<Created>(actor) && !EntityManager.HasComponent<BatchesUpdated>(actor)) commands.AddComponent<BatchesUpdated>(actor);
+                ownerHidden = false;
+            }
             Entity committedAlias = Entity.Null; bool invisibleCrossing = false;
             bool committed = !proposal && visible && TryCommittedCrossing(actor, parent, ref source, out committedAlias, out invisibleCrossing);
             if (!proposal && !committed && source == Entity.Null || EntityManager.HasComponent<CarLane>(source)
@@ -266,7 +297,8 @@ namespace MedianGrassReplacement.Systems
             {
                 // Do not suppress the only renderable output while its
                 // authoritative replacement is unavailable.
-                if (!EntityManager.HasComponent<MGRHiddenJunctionLine>(source) && !EntityManager.HasComponent<RDCHiddenDecal>(source)) hidden = false;
+                // An owner-rule hide never falls back to the native line.
+                if (!ownerHidden && !EntityManager.HasComponent<MGRHiddenJunctionLine>(source) && !EntityManager.HasComponent<RDCHiddenDecal>(source)) hidden = false;
                 if (!proposal) alias = Entity.Null;
             }
             bool bound = leases.TryGet(actor, out var old) && old.Owner == parent && old.Original == temp.m_Original && old.Source == source;
@@ -288,7 +320,7 @@ namespace MedianGrassReplacement.Systems
                         Flags = EntityManager.GetComponentData<Temp>(actor).m_Flags });
                 return;
             }
-            if (!ownedHidden && ((temp.m_Flags & TempFlags.Hidden) != 0 || ParentHidden(parent))) return;
+            if (!ownedHidden && (((temp.m_Flags & TempFlags.Hidden) != 0 && !ownerHidden) || ParentHidden(parent))) return;
             var current = EntityManager.GetComponentData<PrefabRef>(actor).m_Prefab;
             var lease = new Lease { Source = source, Owner = parent, Original = temp.m_Original, Flags = temp.m_Flags,
                 NativePrefab = bound && old.Prefab && current == old.AppliedPrefab ? old.NativePrefab : current };
@@ -337,7 +369,8 @@ namespace MedianGrassReplacement.Systems
                     leases.CopyDependents(source, dependents);
                     foreach (var actor in dependents) actorWork.Add(actor);
                 }
-                ProjectOwners(nativeEvents);
+                // Owned Curbside paint stays on its committed owner (owner rule).
+                if (NativeSignalProjectionPolicy.LegacyProjection) ProjectOwners(nativeEvents);
                 using (var invalidation = new EntityCommandBuffer(Allocator.Temp))
                 {
                     var commands = invalidation;
@@ -408,7 +441,7 @@ namespace MedianGrassReplacement.Systems
         }
 
         protected override void OnGamePreload(Purpose purpose, GameMode mode) { reportedBatch = false; ReleaseAndReset(); base.OnGamePreload(purpose, mode); }
-        protected override void OnDestroy() { if (tools != null) tools.EventToolChanged -= ToolChanged; ReleaseAndReset(); base.OnDestroy(); }
+        protected override void OnDestroy() { if (tools != null) { tools.EventToolChanged -= ToolChanged; tools.EventPrefabChanged -= PrefabChanged; } ReleaseAndReset(); base.OnDestroy(); }
     }
 
     public partial class CrosswalkVisualSystem
@@ -420,8 +453,12 @@ namespace MedianGrassReplacement.Systems
                 || !EntityManager.HasComponent<PrefabRef>(source)) return false;
             var current = EntityManager.GetComponentData<PrefabRef>(source).m_Prefab;
             if (_reverse.ContainsKey(current)) { prefab = current; return true; }
-            if (!_sources.Contains(source)) return false;
-            return _copies.TryGetValue(current, out prefab) && EntityManager.Exists(prefab);
+            if (!_sources.Contains(source) && !IsSuppressed(source)) return false;
+            // Committed crossings keep their native prefab (hidden by render tag),
+            // so the preview-only copy is created on first use.
+            if (!EntityManager.HasComponent<NetLaneGeometryData>(current)) return false;
+            prefab = SuppressedDefinition(current);
+            return EntityManager.Exists(prefab);
         }
     }
 }

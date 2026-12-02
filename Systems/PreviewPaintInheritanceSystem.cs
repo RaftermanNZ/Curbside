@@ -127,8 +127,16 @@ namespace MedianGrassReplacement.Systems
         internal static void ApplySourceChange(World world, Entity source)
         {  }
 
+        // Curbside preview mode: committed replacement paint stays visible while
+        // a native preview that keeps its owner's shape hides that owner.
         internal static bool KeepsOriginal(World world, Entity source)
-            => Mod.Settings?.CurbsidePreviews == true && world.GetExistingSystemManaged<NativePaintProjectionSystem>()?.KeepsSource(source) == true;
+        {
+            if (Mod.Settings?.CurbsidePreviews != true) return false;
+            if (world.GetExistingSystemManaged<NativePaintProjectionSystem>()?.KeepsSource(source) == true) return true;
+            var manager = world.EntityManager;
+            if (!manager.Exists(source) || !manager.HasComponent<Owner>(source)) return false;
+            return world.GetExistingSystemManaged<PreviewKeptOwnerSystem>()?.Keeps(manager.GetComponentData<Owner>(source).m_Owner) == true;
+        }
 
         private bool Alive(Entity actor) => EntityManager.Exists(actor) && !EntityManager.HasComponent<Deleted>(actor);
 

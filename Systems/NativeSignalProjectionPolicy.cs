@@ -60,6 +60,20 @@ namespace MedianGrassReplacement.Systems
 
         internal static bool AllowsTool(string toolID)
             => toolID == "Net Tool" || toolID == "Object Tool";
+
+        // Curbside preview mode now runs on the owner-rule pipeline
+        // (PreviewOwnerHideSystem, NativeApproachStopPreviewSystem), like Vanilla
+        // mode. The per-actor signal/paint projections are retired; the paint
+        // projection only remains for the crosswalk drag proposal.
+        internal const bool LegacyProjection = false;
+
+        // The owner-rule preview helpers (approach-stop priority lend) also cover
+        // the bulldozer: its preview rebuilds the junctions next to the hovered
+        // road. They only touch Eligible Temp actors (never the Delete-flagged
+        // target) and are released at the native apply/clear boundary. The
+        // heavier Curbside-mode projections stay on AllowsTool.
+        internal static bool AllowsPreviewHelper(string toolID)
+            => AllowsTool(toolID) || toolID == "Bulldoze Tool";
     }
 
     public partial class FarSideLightSystem

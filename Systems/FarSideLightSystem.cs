@@ -1098,7 +1098,7 @@ namespace MedianGrassReplacement.Systems
             var original=OriginalPrefab(prop);var current=EntityManager.GetComponentData<PrefabRef>(prop).m_Prefab;
             var selected=GardenCityLightPolicy.SelectSuppressedLamp(prefabs,EntityManager,node,original);if(selected==original)return;
             if(current==selected)return;
-            _hiddenSignals[prop]=node;maintenance.Track(prop,node,SignalMaintenanceIndex<Entity>.Hidden);_suppressedPrefabs[prop]=new Suppressed{Original=original,Applied=selected};
+            _hiddenSignals[prop]=node;MarkSuppressed(prop,true);maintenance.Track(prop,node,SignalMaintenanceIndex<Entity>.Hidden);_suppressedPrefabs[prop]=new Suppressed{Original=original,Applied=selected};
             SetPreviewPrefab(prop,selected);Write(prop,EntityManager.GetComponentData<ObjectTransform>(prop));
             if(!EntityManager.HasComponent<EffectsUpdated>(prop))EntityManager.AddComponent<EffectsUpdated>(prop);
         }
@@ -1276,13 +1276,22 @@ namespace MedianGrassReplacement.Systems
             var selected=GardenCityLightPolicy.SelectSuppressed(World.GetOrCreateSystemManaged<PrefabSystem>(),EntityManager,node,original);
             if(selected==original)return;
             var binding=EntityManager.GetComponentData<ObjectLight>(prop);
-            _hiddenSignals[prop]=node;maintenance.Track(prop,node,SignalMaintenanceIndex<Entity>.Hidden);_suppressedPrefabs[prop]=new Suppressed{Original=original,Applied=selected,VehicleMask=binding.m_GroupMask0,PedestrianMask=binding.m_GroupMask1};
+            _hiddenSignals[prop]=node;MarkSuppressed(prop,true);maintenance.Track(prop,node,SignalMaintenanceIndex<Entity>.Hidden);_suppressedPrefabs[prop]=new Suppressed{Original=original,Applied=selected,VehicleMask=binding.m_GroupMask0,PedestrianMask=binding.m_GroupMask1};
             if(current==selected)return;
             SetPreviewPrefab(prop,selected);Write(prop,EntityManager.GetComponentData<ObjectTransform>(prop));
         }
+        // Runtime-only marker for the owner-rule preview job: the committed native
+        // signal/lamp is suppressed by Curbside. Not serialized.
+        private void MarkSuppressed(Entity prop,bool on)
+        {
+            if(!Live(prop))return;
+            bool has=EntityManager.HasComponent<MGRSuppressedSignal>(prop);
+            if(on&&!has)EntityManager.AddComponent<MGRSuppressedSignal>(prop);
+            else if(!on&&has)EntityManager.RemoveComponent<MGRSuppressedSignal>(prop);
+        }
         private void ReleaseHiddenSignal(Entity prop)
         {
-            if(!_hiddenSignals.Remove(prop))return;maintenance.Forget(prop,SignalMaintenanceIndex<Entity>.Hidden);
+            if(!_hiddenSignals.Remove(prop))return;MarkSuppressed(prop,false);maintenance.Forget(prop,SignalMaintenanceIndex<Entity>.Hidden);
             if(_suppressedPrefabs.TryGetValue(prop,out var saved))
             {
                 _suppressedPrefabs.Remove(prop);

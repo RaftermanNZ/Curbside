@@ -172,7 +172,8 @@ namespace MedianGrassReplacement.Systems
 
             _nodes.SetChangedVersionFilter(new[] { ComponentType.ReadOnly<Game.Net.SubLane>(), ComponentType.ReadOnly<ConnectedEdge>() });
 
-            _deleted = GetEntityQuery(ComponentType.ReadOnly<Road>(), ComponentType.ReadOnly<Deleted>());
+            // Temp roads are deleted on every preview frame and never own decals.
+            _deleted = GetEntityQuery(ComponentType.ReadOnly<Road>(), ComponentType.ReadOnly<Deleted>(), ComponentType.Exclude<Game.Tools.Temp>());
 
         }
 

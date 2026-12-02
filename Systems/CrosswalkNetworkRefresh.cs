@@ -37,9 +37,14 @@ namespace MedianGrassReplacement.Systems
             return Entity.Null;
         }
 
+        // Native lane matching compares prefabs, so a committed lane on a
+        // private copy must see its native prefab before regeneration. Committed
+        // crossings are now hidden with Game.Tools.Hidden on their native prefab;
+        // this handoff (two full job syncs per hover frame) runs only for lanes
+        // still on a copy from the previous path.
         private void BeginNetworkRefresh()
         {
-            if (_sources.Count == 0 || _networkChanges.IsEmptyIgnoreFilter) return;
+            if (_clonedSources.Count == 0 || _networkChanges.IsEmptyIgnoreFilter) return;
             _refreshOwners.Clear(); _refreshSources.Clear(); _refreshWrites.Clear();
             using (var owners = _networkChanges.ToEntityArray(Allocator.Temp))
                 foreach (var owner in owners)
@@ -62,6 +67,7 @@ namespace MedianGrassReplacement.Systems
                 if (!_reverse.TryGetValue(current, out var native)) continue;
                 _refreshWrites[source] = native;
                 _networkRestored[source] = native;
+                _clonedSources.Remove(source);
             }
             if (_refreshWrites.Count == 0) return;
             // Preview consumers are disabled in this isolation baseline. The
@@ -86,9 +92,11 @@ namespace MedianGrassReplacement.Systems
                 if (!EntityManager.HasComponent<NetLaneGeometryData>(current)) continue;
                 if (!choices.IsSourceSelected(source) && !choices.IsSourceInvisible(source)
                     && !EntityManager.HasComponent<MGRHiddenJunctionLine>(source))
-                { _sources.Remove(source); _sourceOwners.Remove(source); continue; }
+                { _sources.Remove(source); _sourceOwners.Remove(source); _clonedSources.Remove(source); continue; }
+                // Migrate to the render-tag path instead of re-applying the copy.
+                _clonedSources.Remove(source);
                 TrackSource(source);
-                _refreshWrites[source] = SuppressedDefinition(current);
+                Suppress(source);
             }
             _networkRestored.Clear();
             ApplyNetworkDefinitions();

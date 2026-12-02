@@ -65,9 +65,9 @@ namespace MedianGrassReplacement.Systems
             active = GetEntityQuery(Description(false, ComponentType.ReadOnly<TrafficLight>()),
                 Description(false, ComponentType.ReadOnly<Game.Objects.StreetLight>()), Description(false, ComponentType.ReadOnly<ObjectTransform>()));
             tools.EventToolChanged += ToolChanged;
-            Enabled = Supported && Mod.Settings != null && Mod.Settings.CurbsidePreviews && NativeSignalProjectionPolicy.AllowsTool(tools.activeTool?.toolID);
+            Enabled = Allowed();
             Mod.Log.Info("Native preview gate: supported=" + Supported + " requested=" + (Mod.Settings?.CurbsidePreviews == true)
-                + " tool=" + tools.activeTool?.toolID + "; road/build tools only; bulldozer excluded.");
+                + " tool=" + tools.activeTool?.toolID + "; owner-rule previews in both modes; signal projection retired.");
         }
 
         private static EntityQueryDesc Description(bool events, ComponentType role) => new EntityQueryDesc
@@ -85,7 +85,7 @@ namespace MedianGrassReplacement.Systems
             return EntityManager.HasComponent<TrafficLightData>(prefab) || EntityManager.HasComponent<StreetLightData>(prefab);
         }
 
-        private bool Allowed() => Supported && Mod.Settings?.CurbsidePreviews == true
+        private bool Allowed() => NativeSignalProjectionPolicy.LegacyProjection && Supported && Mod.Settings?.CurbsidePreviews == true
             && NativeSignalProjectionPolicy.AllowsTool(tools.activeTool?.toolID);
 
         private void ToolChanged(ToolBaseSystem tool)
@@ -94,14 +94,14 @@ namespace MedianGrassReplacement.Systems
             // Native ToolClear/Apply owns actors. This discards managed leases;
             // it does not replace bulldozer targeting, highlighting or deletion.
             ReleaseAndReset();
-            Enabled = Supported && Mod.Settings != null && Mod.Settings.CurbsidePreviews && NativeSignalProjectionPolicy.AllowsTool(tool?.toolID);
+            Enabled = Allowed();
         }
 
         internal void ModeChanged()
         {
             reportedBatch = false;
             ReleaseAndReset();
-            Enabled = Supported && Mod.Settings != null && Mod.Settings.CurbsidePreviews && NativeSignalProjectionPolicy.AllowsTool(tools.activeTool?.toolID);
+            Enabled = Allowed();
             includeActive = Enabled;
         }
 

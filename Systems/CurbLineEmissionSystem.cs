@@ -532,7 +532,8 @@ namespace MedianGrassReplacement.Systems
             _changedJunctionGeometry.SetChangedVersionFilter(new[] {
                 ComponentType.ReadOnly<StartNodeGeometry>(), ComponentType.ReadOnly<EndNodeGeometry>()
             });
-            _deletedRoads = GetEntityQuery(ComponentType.ReadOnly<Edge>(), ComponentType.ReadOnly<Deleted>());
+            // Temp edges are deleted on every preview frame and never own marks.
+            _deletedRoads = GetEntityQuery(ComponentType.ReadOnly<Edge>(), ComponentType.ReadOnly<Deleted>(), ComponentType.Exclude<Game.Tools.Temp>());
 
             _owned = GetEntityQuery(new EntityQueryDesc
 

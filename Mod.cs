@@ -85,6 +85,16 @@ namespace MedianGrassReplacement
             AppDomain.CurrentDomain.SetData("Curbside.Active.v1",true);Log.Info("Loading The Curbside Mod "+BuildIdentity.Label+".");
 
             CurbsideReadPhase.Initialize(updateSystem.World);
+            // Owner-rule preview visibility (both preview modes, all game builds:
+            // reads only stable lane/ownership components). Runs after native
+            // lane generation (barriers 4/4B) and before Curbside's own preview
+            // projection in GeneratedVisualRegistrationSystem.
+            updateSystem.UpdateBefore<PreviewOwnerHideSystem, GeneratedVisualRegistrationSystem>(SystemUpdatePhase.Modification5);
+            // Committed roads/nodes whose preview keeps their shape keep their
+            // Curbside paint visible (read by IntersectionPaintSystem in PreCulling).
+            updateSystem.UpdateBefore<PreviewKeptOwnerSystem, Game.Net.SecondaryLaneSystem>(SystemUpdatePhase.Modification4B);
+            updateSystem.UpdateBefore<PreviewOwnerHideBoundarySystem, Game.Tools.ToolApplySystem>(SystemUpdatePhase.ApplyTool);
+            updateSystem.UpdateBefore<PreviewOwnerHideBoundarySystem, Game.Tools.ToolClearSystem>(SystemUpdatePhase.ClearTool);
             if (NativeSignalProjectionSystem.Supported)
             {
                 updateSystem.World.GetOrCreateSystemManaged<NativeCrosswalkDragSystem>();
@@ -92,6 +102,9 @@ namespace MedianGrassReplacement
                 updateSystem.World.GetOrCreateSystemManaged<NativePaintProjectionSystem>();
                 updateSystem.UpdateBefore<NativeProjectionBoundarySystem, Game.Tools.ToolApplySystem>(SystemUpdatePhase.ApplyTool);
                 updateSystem.UpdateBefore<NativeProjectionBoundarySystem, Game.Tools.ToolClearSystem>(SystemUpdatePhase.ClearTool);
+                // Same slot as the committed ApproachStopSystem: before native
+                // LaneOverlapSystem settles priorities, and before the readers.
+                updateSystem.UpdateBefore<NativeApproachStopPreviewSystem, Game.Net.LaneOverlapSystem>(SystemUpdatePhase.Modification4B);
                 updateSystem.UpdateBefore<NativeApproachStopPreviewSystem, Game.Objects.SecondaryObjectSystem>(SystemUpdatePhase.Modification4B);
                 updateSystem.UpdateAfter<NativeApproachStopPreviewRestoreSystem, Game.Net.SecondaryLaneSystem>(SystemUpdatePhase.Modification4B);
             }

@@ -284,7 +284,8 @@ namespace MedianGrassReplacement.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
-            _deleted=GetEntityQuery(new EntityQueryDesc {All=new[]{ComponentType.ReadOnly<Deleted>()},Any=new[]{ComponentType.ReadOnly<MGRCurbMarking>(),ComponentType.ReadOnly<MGRIntersectionPaint>(),ComponentType.ReadOnly<MGRVisualPowerlineRuntime>(),ComponentType.ReadOnly<MGRSignalWire>(),ComponentType.ReadOnly<MGRSignalLuminaireRuntime>(),ComponentType.ReadOnly<MGRTemporaryPreviewPaint>()}});
+            // Preview light copies are never tracked; native ToolClear deletes them.
+            _deleted=GetEntityQuery(new EntityQueryDesc {All=new[]{ComponentType.ReadOnly<Deleted>()},Any=new[]{ComponentType.ReadOnly<MGRCurbMarking>(),ComponentType.ReadOnly<MGRIntersectionPaint>(),ComponentType.ReadOnly<MGRVisualPowerlineRuntime>(),ComponentType.ReadOnly<MGRSignalWire>(),ComponentType.ReadOnly<MGRSignalLuminaireRuntime>(),ComponentType.ReadOnly<MGRTemporaryPreviewPaint>()},None=new[]{ComponentType.ReadOnly<MGRPreviewSignalClone>()}});
             RequireForUpdate(_deleted);
         }
         protected override void OnUpdate()
