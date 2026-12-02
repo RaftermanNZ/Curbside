@@ -13,6 +13,7 @@ This update supports Cities: Skylines II 1.7 and makes markings redraw faster af
 
 - Crosswalks and lines redraw sooner after adding or changing roads at an intersection. Unchanged crossings are no longer checked again on every edit.
 - Crosswalk edits are redrawn first, within a per-frame budget, and crossings waiting to retry no longer hold up those that are ready.
+- Reduced the stutter after building onto roads and intersections with Curbside crosswalks. Crosswalks are refitted to the curbs one per frame instead of several at once. A crosswalk can take a few frames longer to redraw.
 
 ## Saving
 
