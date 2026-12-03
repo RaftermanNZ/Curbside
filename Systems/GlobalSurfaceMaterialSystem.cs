@@ -42,10 +42,19 @@ namespace MedianGrassReplacement.Systems
                 ||name=="BikePathPavementMiddle300cm"||name=="BikePathPavementMiddle800cm"
                 ||name=="BikePathPavementSide0cm";
         }
+        // Game 1.7 replaced the shared road material (Batch (road_*), road and
+        // sidewalk) with this exact asphalt surface. Its _BaseColorMap is the
+        // native sidewalk texture. Only this identity gains the sidewalk role;
+        // every other asphalt material stays road-only.
+        internal const string SharedRoad17="Batch (Asphalt_d74ffe82ee95e2cdef1ca37aa95e5ff6)";
+        internal const string SharedRoad17Sidewalk="ConcreteSidewalk_BaseColor_a5e22d1883713b982c03383ddb632496";
+        internal static bool IsSharedRoad17(string name)=>string.Equals(name,SharedRoad17,StringComparison.Ordinal);
+        internal static bool SharedRoad17SidewalkSource(string textureName)=>!string.IsNullOrEmpty(textureName)&&textureName.StartsWith(SharedRoad17Sidewalk,StringComparison.Ordinal);
         internal static int Kind(string name,string shader)
         {
             if(shader!="BH/NetCompositionMeshLitShader")return 0;
             if(ProtectedWaterfront(name)||ProtectedBicyclePath(name))return 0;
+            if(IsSharedRoad17(name))return 3;
             string key=(name??"").ToLowerInvariant();
             foreach(var excluded in new[]{"grass","curb","kerb","marking","paint","decal","rail","gravel","dirt"})if(key.Contains(excluded))return 0;
             if(key.StartsWith("batch (road_",StringComparison.Ordinal)||key.Replace("_","").Replace(" ","").Contains("parkingroad")||key.Replace("_","").Replace(" ","").Contains("parkinglotroad"))return 3; // Native shared road/sidewalk material observed in the game log.
@@ -373,6 +382,16 @@ namespace MedianGrassReplacement.Systems
                         +" tracked="+tracked+" texture="+(current!=null?current.name:"none")+" enabled="+Mod.Settings.SurfaceTexturesOnAssets);
                 }
         }
+        // The 1.7 shared road keeps its sidewalk native unless that slot still
+        // holds the exact native sidewalk texture (vanilla origin is checked again
+        // in ApplyProperty). Other materials keep their existing rules.
+        private bool SidewalkSource(Material material)
+        {
+            if(!GlobalSurfacePolicy.IsSharedRoad17(material.name))return true;
+            var original=_patches.TryGetValue((material,"_BaseColorMap"),out var patch)?patch.Before
+                :material.HasProperty("_BaseColorMap")?material.GetTexture("_BaseColorMap"):null;
+            return original!=null&&GlobalSurfacePolicy.SharedRoad17SidewalkSource(original.name);
+        }
         private string _lastReport,_lastUnmatched;
         private bool ApplyParkingAtlas(Material material,out bool roadApplied,out bool walkApplied)
         {
@@ -433,7 +452,7 @@ namespace MedianGrassReplacement.Systems
                 bool roadApplied=false,walkApplied=false;
                 if((kind==1||kind==3)&&road!=null)roadApplied=ApplyProperty(material,"_WorldspaceAlbedo",road,1);
                 if(kind==4&&road!=null)roadApplied=ApplyProperty(material,"_BaseColorMap",road,1);
-                if((kind==2||kind==3)&&walk!=null)walkApplied=ApplyProperty(material,"_BaseColorMap",walk,2);
+                if((kind==2||kind==3)&&walk!=null&&SidewalkSource(material))walkApplied=ApplyProperty(material,"_BaseColorMap",walk,2);
                 if(roadApplied)roads++;if(walkApplied)walks++;
                 if(!roadApplied&&!walkApplied&&candidates.Count<12)candidates.Add(material.shader.name.IndexOf("AreaDecalShader",StringComparison.Ordinal)>=0
                     ?material.name+" ["+_vanilla.DescribeArea(material,material.HasProperty("_BaseColorMap")?material.GetTexture("_BaseColorMap"):null)+"]":material.name);

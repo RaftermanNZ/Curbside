@@ -44,6 +44,10 @@ namespace MedianGrassReplacement.Systems
 
         private const string SourceMaterialName = "RoadGrass_50332d58933f19f4484c33141c83d019";
 
+        // Game 1.7 renamed the native network grass. Exact identity only.
+
+        private const string SourceMaterialName17 = "RoadGrassTemperate_6c3a9df2308103e6293738fc72aba0b8";
+
         private const string SourceShaderName = "BH/NetCompositionMeshLitShader";
 
 
@@ -759,7 +763,8 @@ namespace MedianGrassReplacement.Systems
 
             return !string.IsNullOrEmpty(materialName)
 
-                && materialName.IndexOf(SourceMaterialName, StringComparison.OrdinalIgnoreCase) >= 0;
+                && (materialName.IndexOf(SourceMaterialName, StringComparison.OrdinalIgnoreCase) >= 0
+                    || materialName.IndexOf(SourceMaterialName17, StringComparison.OrdinalIgnoreCase) >= 0);
 
         }
 
