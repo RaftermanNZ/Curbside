@@ -1,3 +1,21 @@
+# Curbside 0.7.1
+
+This update brings back Curbside's road sidewalk and road grass textures on Cities: Skylines II 1.7.
+
+## Textures
+
+- Road sidewalks show the selected Curbside sidewalk texture again. Game 1.7 renamed the shared road material, so only the road texture was being applied.
+- Grassy medians and verges show the selected Curbside grass again. Game 1.7 renamed the road grass material.
+- Only these exact game materials are matched. New 1.7 surfaces such as gravel, stone and bike paths keep their vanilla textures.
+- New players start with surface texture replacement turned off. To use Curbside textures, turn off **Disable surface texture replacements** in Options → The Curbside Mod → Textures. Players updating from an earlier version keep their current setting.
+
+## Known limitations
+
+- The experimental Pavement Surface textures on assets and surfaces are matched at full texture quality only. At lower texture quality those surfaces stay vanilla.
+- Curbside-styled previews while building new roads are not included.
+
+---
+
 # Curbside 0.7.0
 
 This update supports Cities: Skylines II 1.7 and makes markings redraw faster after road edits.
