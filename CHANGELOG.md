@@ -1,3 +1,27 @@
+# Curbside 0.7.2
+
+This update makes saving and loading smoother in cities that use Curbside.
+
+## Saving
+
+- Curbside powerlines stay in place while the game saves. Previously they were removed and rebuilt after every save.
+- Curbside parking stays in place while saving. Previously parking was reset and re-applied after every save, which also made nearby lines and crosswalks redraw.
+- Lines and crosswalks at junctions are no longer redrawn after a save when nothing changed.
+- Together these remove most of the choppiness in the seconds after a save, manual or autosave. The short freeze while the game writes the file is the game's own save.
+- Saved games are unchanged and remain compatible with earlier versions.
+
+## Loading
+
+- Signals and powerlines start a few frames after a city finishes loading instead of in the same frame as everything else, which shortens the longest pause right after a load.
+
+## Known limitations
+
+- Curbside signals are still reset and redone after each save. This is quick and no longer causes noticeable stutter.
+- The experimental Pavement Surface textures on assets and surfaces are matched at full texture quality only. At lower texture quality those surfaces stay vanilla.
+- Curbside-styled previews while building new roads are not included.
+
+---
+
 # Curbside 0.7.1
 
 This update brings back Curbside's road sidewalk and road grass textures on Cities: Skylines II 1.7.
