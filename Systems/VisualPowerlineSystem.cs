@@ -267,7 +267,10 @@ namespace MedianGrassReplacement.Systems
 
         protected override void OnGamePreload(Purpose purpose,GameMode mode) {base.OnGamePreload(purpose,mode);_active=false;Clear();RestorePoleDefinitions();}
 
-        protected override void OnGameLoadingComplete(Purpose purpose,GameMode mode) {base.OnGameLoadingComplete(purpose,mode);Clear();_wire=Entity.Null;_pole=Entity.Null;_assetsUnavailable=false;_active=(mode&GameMode.GameOrEditor)!=GameMode.None;}
+        // Load stagger: powerlines start after signals, not in the first frame
+        // that runs every other Curbside system's initial pass.
+        private int _loadDelayUntil;
+        protected override void OnGameLoadingComplete(Purpose purpose,GameMode mode) {base.OnGameLoadingComplete(purpose,mode);_loadDelayUntil=UnityEngine.Time.frameCount+8;Clear();_wire=Entity.Null;_pole=Entity.Null;_assetsUnavailable=false;_active=(mode&GameMode.GameOrEditor)!=GameMode.None;}
 
         protected override void OnDestroy() {DisposeResources();base.OnDestroy();}
 
@@ -285,7 +288,11 @@ namespace MedianGrassReplacement.Systems
 
         }
 
-        public void PreSerialize(Context context) {Clear();RestorePoleDefinitions();}
+        // The save hold keeps poles, wires and scaled pole definitions (see
+        // SaveVisualHold); only the old path tears them down.
+        public void PreSerialize(Context context) {if(GeneratedVisualSaveSystem.HoldsPowerlines(World))return;Clear();RestorePoleDefinitions();}
+        private static bool _rebuildAfterSave;
+        internal static void RequestRebuildAfterSave()=>_rebuildAfterSave=true;
 
         private bool FindAssets()
 
@@ -832,6 +839,8 @@ namespace MedianGrassReplacement.Systems
         {
 
             if(!_active||Mod.Saving) return;
+            if(UnityEngine.Time.frameCount<_loadDelayUntil) return;
+            if(_rebuildAfterSave){_rebuildAfterSave=false;Clear();}
             if(_pending.Count==0&&_visuals.Count==0&&_joins.Count==0&&_orphans.Count==0&&_dirtyNodes.Count==0&&_roads.IsEmptyIgnoreFilter)return;
 
             try

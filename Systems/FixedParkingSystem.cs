@@ -113,7 +113,7 @@ namespace MedianGrassReplacement.Systems
 
 
 
-        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _active = false; RestoreAndDestroy(true); _queuedOwners.Clear();CurbsideChangePipeline.For(World).Clear(ChangeConsumer.Parking); }
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _active = false; ForgetSaveHold(); RestoreAndDestroy(true); _queuedOwners.Clear();CurbsideChangePipeline.For(World).Clear(ChangeConsumer.Parking); }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
 
@@ -261,6 +261,9 @@ namespace MedianGrassReplacement.Systems
             // Runs BEFORE BeginPrefabSerializationSystem, whose prefab-index
 
             // array must never contain two entities with the same PrefabData.
+            // With the save hold planned, the copies are Disabled instead
+            // (ParkingSaveHold) and put back at serializer exit.
+            if (GeneratedVisualSaveSystem.HoldsParking(World)) { HoldForSave(); return; }
 
             RestoreAndDestroy(false);
 

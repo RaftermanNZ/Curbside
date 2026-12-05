@@ -46,9 +46,21 @@ try{
   'MedianGrassReplacement.Systems.DecalVisibilitySystem'='PreSerialize'
  }
  foreach($type in $paint.Keys){if((Calls (Method $a $type $paint[$type]) 'HoldsPaint').Count -ne 1){Fail "$type.$($paint[$type]) must check HoldsPaint once"}}
- foreach($type in 'FarSideLightSystem','SignalWireSystem','VisualPowerlineSystem','SignalPreviewSystem','StreetLightingSystem','FixedParkingSystem','ApproachStopSystem','SignalAssetSaveSystem'){
+ # 4a. Powerlines and parking have their own holds, each behind its own native check.
+ $own=@{'VisualPowerlineSystem'='HoldsPowerlines';'FixedParkingSystem'='HoldsParking'}
+ foreach($type in $own.Keys){
   $m=Method $a "MedianGrassReplacement.Systems.$type" 'PreSerialize'
-  if((Calls $m 'HoldsPaint').Count){Fail "$type is not covered by the paint hold and must keep its teardown"}
+  if((Calls $m $own[$type]).Count -ne 1 -or (Calls $m 'HoldsPaint').Count){Fail "$type.PreSerialize must check $($own[$type]) once"}
+ }
+ if((Calls (Method $a 'MedianGrassReplacement.Systems.FixedParkingSystem' 'PreSerialize') 'HoldForSave').Count -ne 1){Fail 'FixedParkingSystem.PreSerialize must hold its definitions'}
+ $plan=Method $a $save 'PlanPaintHold'
+ if((Calls $plan 'SupportsPrefabTags').Count -ne 1 -or (Calls $plan 'SupportsHeldDefinitions').Count -ne 1){Fail 'PlanPaintHold must check the powerline and parking native facts'}
+ $m=Method $a $save 'ReleasePaint'
+ $firstCall=@($m.Body.Instructions|Where-Object {$_.Operand -is [Mono.Cecil.MethodReference] -and $_.Operand.Name -notmatch '^(get_World|GetExistingSystemManaged)'}|Select-Object -First 1)
+ if($firstCall[0].Operand.Name -ne 'ReleaseSaveHold'){Fail 'ReleasePaint must release the parking hold first'}
+ foreach($type in 'FarSideLightSystem','SignalWireSystem','SignalPreviewSystem','StreetLightingSystem','ApproachStopSystem','SignalAssetSaveSystem'){
+  $m=Method $a "MedianGrassReplacement.Systems.$type" 'PreSerialize'
+  foreach($check in 'HoldsPaint','HoldsPowerlines','HoldsParking'){if((Calls $m $check).Count){Fail "$type is not covered by a save hold and must keep its teardown"}}
  }
  # 4b. Native SubObjectHiddenSystem/LaneHiddenSystem reveal hidden owned items every
  # frame; the three hiding systems keep only their re-hide repair while saving.
@@ -73,10 +85,10 @@ try{
  if($runs.Count -ne 1){Fail 'SaveGameSystem.OnUpdate no longer runs the Serialize phase in one call'}
  $hidden=$g.MainModule.GetType('Game.Tools.Hidden')
  if(@($hidden.Interfaces|Where-Object {$_.InterfaceType.Name -match 'Serializ'}).Count){Fail 'Game.Tools.Hidden became serializable'}
- foreach($name in 'Game.Serialization.PrimaryPrefabReferencesSystem','Game.Serialization.SerializerSystem'){
+ foreach($name in 'Game.Serialization.PrimaryPrefabReferencesSystem','Game.Serialization.SerializerSystem','Game.Serialization.BeginPrefabSerializationSystem','Game.Serialization.EndPrefabSerializationSystem'){
   $t=$g.MainModule.GetType($name)
-  $include=@($t.Methods|Where-Object HasBody|ForEach-Object {$_.Body.Instructions}|Where-Object {$_.Operand -is [Mono.Cecil.MemberReference] -and $_.Operand.Name -match 'IncludeDisabled|WithOptions'})
-  if($include.Count){Fail "$name now names IncludeDisabled/WithOptions; held actors may be saved"}
+  $include=@($t.Methods|Where-Object HasBody|ForEach-Object {$_.Body.Instructions}|Where-Object {$_.Operand -is [Mono.Cecil.MemberReference] -and $_.Operand.Name -match 'IncludeDisabled|IncludePrefab|WithOptions|^Options$|set_Options'})
+  if($include.Count){Fail "$name now names IncludeDisabled/IncludePrefab/query options; held actors or definitions may be saved"}
  }
  $writer=$core.MainModule.GetType('Colossal.Serialization.Entities.BinaryWriter')
  $entityWrite=@($writer.Methods|Where-Object {$_.Name -eq 'Write' -and $_.Parameters.Count -eq 1 -and $_.Parameters[0].ParameterType.FullName -eq 'Unity.Entities.Entity'})
@@ -86,4 +98,4 @@ try{
  if(-not ($begin -ge 0 -and $begin -lt $ser -and $ser -lt $end)){Fail "Serialize phase order changed: $($order -join ',')"}
 }finally{$a.Dispose();$g.Dispose();$core.Dispose()}
 if($failures.Count){$failures|ForEach-Object {"FAIL $_"};exit 1}
-'PASS SaveHold: plan before retention; hold before the final sweep; release first at serializer exit and on save end/load; paint family only; hidden native items re-hidden while saving; three derived native tags; native serializer facts unchanged.'
+'PASS SaveHold: plan before retention; hold before the final sweep; release first at serializer exit and on save end/load; paint family plus powerlines and parking behind their own native checks; hidden native items re-hidden while saving; three derived native tags; native serializer facts unchanged.'

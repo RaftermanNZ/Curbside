@@ -533,7 +533,10 @@ namespace MedianGrassReplacement.Systems
 
         protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _active = false; junctionFootprints.Clear(); sidewalkFootprints.Clear(); Restore(); }
 
-        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); ClearSignalLayouts(); nativeSignalChildren.BeginPass(); waitingSignalDefinitions.Clear();signalPresentationChecks.Clear(); _moved.Clear(); maintenance.Clear(); ClearSignalTickets(); ClearLampTracking(); Requested.Clear();CurbsideChangePipeline.For(World).Clear(ChangeConsumer.Signals); _active = (mode & GameMode.GameOrEditor) != GameMode.None; _initial = true; }
+        // Load stagger: the first frame after a load also runs every other
+        // Curbside system's initial pass. Signals start a few frames later.
+        private int _loadDelayUntil;
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); _loadDelayUntil = UnityEngine.Time.frameCount + 4; ClearSignalLayouts(); nativeSignalChildren.BeginPass(); waitingSignalDefinitions.Clear();signalPresentationChecks.Clear(); _moved.Clear(); maintenance.Clear(); ClearSignalTickets(); ClearLampTracking(); Requested.Clear();CurbsideChangePipeline.For(World).Clear(ChangeConsumer.Signals); _active = (mode & GameMode.GameOrEditor) != GameMode.None; _initial = true; }
 
         protected override void OnDestroy() { Restore(); base.OnDestroy(); }
 
@@ -665,6 +668,7 @@ namespace MedianGrassReplacement.Systems
         {
 
             if(!SignalNativePhasePolicy.CanApply(signalUpdateSystem.currentPhase,Mod.Saving,_active))return;
+            if(UnityEngine.Time.frameCount<_loadDelayUntil)return;
 
             CurbsideChangePipeline.For(World).Drain(ChangeConsumer.Signals, Requested);
             if (!_active || (!_initial && Requested.Count == 0 && _moved.Count == 0 && _lamps.Count==0 && _generatedLamps.Count==0 && _hiddenSignals.Count==0 && maintenance.Count==0 && _upgrades.IsEmptyIgnoreFilter)) return;
