@@ -1,5 +1,5 @@
 param([Parameter(Mandatory=$true)][string]$Dll)
-$ErrorActionPreference='Stop';Add-Type -Path 'C:/Users/Trevor/AppData/Local/Programs/ILSpy/Mono.Cecil.dll'
+$ErrorActionPreference='Stop';Add-Type -Path (Join-Path $env:LOCALAPPDATA 'Programs/ILSpy/Mono.Cecil.dll')
 $a=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path $Dll));function Types($list){foreach($t in $list){$t;Types $t.NestedTypes}}
 try{
  $types=@(Types $a.MainModule.Types);$load=($types|Where-Object FullName -eq 'MedianGrassReplacement.Mod').Methods|Where-Object Name -eq OnLoad

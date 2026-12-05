@@ -36,7 +36,7 @@
     "StaticAppearanceChecks",
     "NativeSignalPreviewChecks"
   ],
-  "basis": "C:\\Users\\Trevor\\Documents\\Codex\\2026-11-05\\let-5\\outputs\\Curbside-Scoped-Work-Test207\\Checks\\results.json",
+  "basis": "Test207 Checks/results.json",
   "excludedSupersededTests": [
     "PreviewVisibilityChecks",
     "PreviewContinuityChecks",

@@ -1,6 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$Curbside,[Parameter(Mandatory=$true)][string]$Signals)
 $ErrorActionPreference='Stop'
-Add-Type -Path 'C:/Users/Trevor/AppData/Local/Programs/ILSpy/Mono.Cecil.dll'
+Add-Type -Path (Join-Path $env:LOCALAPPDATA 'Programs/ILSpy/Mono.Cecil.dll')
 $a=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path $Curbside).Path);$b=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path $Signals).Path)
 $script:count=0
 function Check($value,$message){if(-not $value){throw $message};$script:count++}

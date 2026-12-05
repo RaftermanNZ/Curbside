@@ -1,6 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$Dll)
 $ErrorActionPreference='Stop'
-Add-Type -Path 'C:/Users/Trevor/AppData/Local/Programs/ILSpy/Mono.Cecil.dll'
+Add-Type -Path (Join-Path $env:LOCALAPPDATA 'Programs/ILSpy/Mono.Cecil.dll')
 $a=[Mono.Cecil.AssemblyDefinition]::ReadAssembly($Dll);$n=0
 function Check($ok,$why){if(-not $ok){throw $why};$script:n++}
 function MT($name){$a.MainModule.Types|Where-Object Name -eq $name}

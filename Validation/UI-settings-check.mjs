@@ -9,7 +9,7 @@ const opacityFunction=nativeFunction(names.transparency),curve=opacityFunction.m
 const applyCode=`const ${contrastVariable}={higherContrast:${JSON.stringify(contrastClass)}};${[...new Set(Object.values(names).concat(curve))].map(nativeFunction).join('\n')};${names.style}(settings.style);${names.transparency}(settings.transparency);${names.text}(settings.text);${names.scaling}(settings.scaling);`;
 const input=fs.readFileSync(path.join(out,'markings.html'),'utf8').replace('font-size:1px!important;','');
 const preview=path.join(out,'settings-verification.html');fs.writeFileSync(preview,input);
-const {chromium}=await import(pathToFileURL(process.env.CURBSIDE_PLAYWRIGHT||'C:/Users/Trevor/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs'));
+const {chromium}=await import(process.env.CURBSIDE_PLAYWRIGHT?pathToFileURL(process.env.CURBSIDE_PLAYWRIGHT).href:'playwright');
 const browser=await chromium.launch({headless:true,executablePath:process.env.CURBSIDE_CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--allow-file-access-from-files']});
 const results=[];
 try{const page=await browser.newPage({viewport:{width:1280,height:720}});await page.goto(pathToFileURL(preview).href);await page.evaluate(()=>document.fonts.ready);

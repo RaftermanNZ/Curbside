@@ -1,6 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$Curbside,[Parameter(Mandatory=$true)][string]$Signals)
 $ErrorActionPreference='Stop'
-Add-Type -Path 'C:/Users/Trevor/AppData/Local/Programs/ILSpy/Mono.Cecil.dll'
+Add-Type -Path (Join-Path $env:LOCALAPPDATA 'Programs/ILSpy/Mono.Cecil.dll')
 $curb=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path -LiteralPath $Curbside).Path)
 $pack=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path -LiteralPath $Signals).Path)
 $script:checks=0

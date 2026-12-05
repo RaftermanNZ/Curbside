@@ -1,6 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$Dll,[string]$ExpectedBuild='Test73')
 $ErrorActionPreference='Stop'
-Add-Type -Path 'C:/Users/Trevor/AppData/Local/Programs/ILSpy/Mono.Cecil.dll'
+Add-Type -Path (Join-Path $env:LOCALAPPDATA 'Programs/ILSpy/Mono.Cecil.dll')
 $assembly=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path -LiteralPath $Dll).Path)
 $script:checks=0
 function Check($condition,[string]$reason){if(-not $condition){throw $reason};$script:checks++}

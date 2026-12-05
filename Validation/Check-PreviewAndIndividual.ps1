@@ -1,6 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$Dll,[Parameter(Mandatory=$true)][string]$Baseline)
 $ErrorActionPreference='Stop'
-Add-Type -Path 'C:/Users/Trevor/AppData/Local/Programs/ILSpy/Mono.Cecil.dll'
+Add-Type -Path (Join-Path $env:LOCALAPPDATA 'Programs/ILSpy/Mono.Cecil.dll')
 $a=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path $Dll))
 $b=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path $Baseline))
 try {

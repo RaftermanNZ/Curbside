@@ -1,6 +1,6 @@
 param([string]$Dll)
 $ErrorActionPreference='Stop'
-Add-Type -Path 'C:\Users\Trevor\AppData\Local\Programs\ILSpy\Mono.Cecil.dll'
+Add-Type -Path (Join-Path $env:LOCALAPPDATA 'Programs/ILSpy/Mono.Cecil.dll')
 $assembly=[Mono.Cecil.AssemblyDefinition]::ReadAssembly($Dll)
 $checks=0
 function Assert-Check($ok,$message){if(-not $ok){throw $message};$script:checks++}

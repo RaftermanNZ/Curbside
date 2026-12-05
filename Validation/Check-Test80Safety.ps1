@@ -1,6 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$Signals)
 $ErrorActionPreference='Stop'
-Add-Type -Path 'C:/Users/Trevor/AppData/Local/Programs/ILSpy/Mono.Cecil.dll'
+Add-Type -Path (Join-Path $env:LOCALAPPDATA 'Programs/ILSpy/Mono.Cecil.dll')
 $a=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path $Signals).Path)
 try {
  if(@($a.MainModule.Types|Where-Object Name -eq NativeTimberUv).Count){throw 'Unsafe runtime timber conversion is still compiled'}

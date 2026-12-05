@@ -2,7 +2,7 @@ param([Parameter(Mandatory=$true)][string]$Dll, [string]$Managed)
 # Save paint hold (Systems/SaveVisualHold.cs): wiring in the built assembly and
 # the native serializer facts the hold relies on. Read-only.
 $ErrorActionPreference='Stop'
-Add-Type -Path 'C:/Users/Trevor/AppData/Local/Programs/ILSpy/Mono.Cecil.dll'
+Add-Type -Path (Join-Path $env:LOCALAPPDATA 'Programs/ILSpy/Mono.Cecil.dll')
 if(-not $Managed){$Managed=[Environment]::GetEnvironmentVariable('CSII_MANAGEDPATH','User')}
 if(-not $Managed){$Managed='C:/Program Files (x86)/Steam/steamapps/common/Cities Skylines II/Cities2_Data/Managed'}
 $resolver=New-Object Mono.Cecil.DefaultAssemblyResolver;$resolver.AddSearchDirectory($Managed)
