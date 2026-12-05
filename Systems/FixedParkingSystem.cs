@@ -194,6 +194,9 @@ namespace MedianGrassReplacement.Systems
 
             { CompleteDependency(); Dependency = default; }
 
+            // forget=false is the save round trip (PreSerialize only).
+            if (forget) ForgetSavedSetbacks(); else RememberSavedSetbacks();
+
             foreach (var lane in new List<Entity>(_restrictions.Keys)) RestoreRestriction(lane);
 
             if (_copies.Count == 0)
@@ -227,7 +230,11 @@ namespace MedianGrassReplacement.Systems
                     if (reverse.TryGetValue(reference.m_Prefab, out var original) && EntityManager.Exists(original))
                     {
                         SetParkingDefinition(entity,original);
-                        RequestRestoredParkingPaint(entity,original);
+                        // A save puts these references back on the next scan
+                        // and line paint is not rebuilt in between. Queuing the
+                        // road would force line and crosswalk rework after
+                        // every save, so only a real restore requests paint.
+                        if (forget) RequestRestoredParkingPaint(entity,original);
                     }
 
                 }
@@ -684,11 +691,12 @@ namespace MedianGrassReplacement.Systems
 
             }
 
+            bool unchangedSinceSave = SameAsSavedSetback(lane, road, additions);
             _restrictions[lane] = additions;
             _parkingOwners.Add(road, lane);
             if(!EntityManager.HasComponent<Updated>(lane))EntityManager.AddComponent<Updated>(lane);
 
-            CurbLineEmissionSystem.QueueParkingRoad(road);
+            if (!unchangedSinceSave) CurbLineEmissionSystem.QueueParkingRoad(road);
 
         }
 

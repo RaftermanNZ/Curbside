@@ -889,6 +889,7 @@ namespace MedianGrassReplacement.Systems
                     var refreshReason = _paintRefreshReasons.TakeReason(road);
                     bool parkingOnly = refreshReason == PaintRefreshReason.Parking;
                     rebuilt++;
+                    FixedParkingSystem.PaintRebuilt(road);
 
                     if (!EntityManager.Exists(road) || EntityManager.HasComponent<Deleted>(road)) { RemoveRoad(road); continue; }
 
