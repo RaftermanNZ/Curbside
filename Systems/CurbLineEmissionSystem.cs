@@ -897,6 +897,11 @@ namespace MedianGrassReplacement.Systems
 
                         || !EntityManager.HasBuffer<SubLane>(road)) { retryRoads.Add(road); continue; }
 
+                    // Junction ends this road marked before the rebuild, and its
+                    // caps before it. An unchanged rebuild must not redo them.
+                    var ends = EntityManager.HasComponent<Edge>(road) ? EntityManager.GetComponentData<Edge>(road) : default;
+                    bool startWasDirty = _dirtyNodes.Contains(ends.m_Start), endWasDirty = _dirtyNodes.Contains(ends.m_End);
+                    _caps.TryGetValue(road, out var capsBefore);
                     var curves = BuildCurves(road);
 
                     if (curves == null) { retryRoads.Add(road); continue; } // Geometry not ready: retain current state.
@@ -936,6 +941,7 @@ namespace MedianGrassReplacement.Systems
                                 || !SamePaintOwnership(existing.Curves, curves);
                             existing.Curves.Clear(); existing.Curves.AddRange(curves);
                             if (forward) QueueNativeEdges(road);
+                            else KeepUnchangedJunctions(road, ends, capsBefore, startWasDirty, endWasDirty);
                             continue;
                         }
 
