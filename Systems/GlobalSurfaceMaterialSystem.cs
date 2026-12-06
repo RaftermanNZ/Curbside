@@ -140,7 +140,7 @@ namespace MedianGrassReplacement.Systems
             {
                 // A copied material or a later third-party edit may still hold
                 // one of our textures. Never destroy it while it is referenced.
-                var retained=ReferencedTextures();var released=new List<string>();
+                var retained=_textures.Count>0?ReferencedTextures():new HashSet<Texture>();var released=new List<string>();
                 foreach(var pair in _textures)if(pair.Value==null||!retained.Contains(pair.Value))
                 {if(pair.Value!=null)UnityEngine.Object.Destroy(pair.Value);released.Add(pair.Key);}
                 foreach(var key in released)_textures.Remove(key);
@@ -218,7 +218,7 @@ namespace MedianGrassReplacement.Systems
                 replacement = RepeatedSidewalk(replacement);
                 if (replacement == null) return false;
             }
-            material.SetTexture(property,replacement);
+            _everApplied=true;material.SetTexture(property,replacement);
             if(Mod.Settings.VerboseLogging)Mod.Log.Info("Global surface target: "+material.name+" property="+property+" texture="+replacement.width+"x"+replacement.height);
             _patches[(material,property)]=new Patch{Material=material,Property=property,Role=role,Before=original,Applied=replacement};return true;
         }
@@ -303,6 +303,7 @@ namespace MedianGrassReplacement.Systems
         {
             if(!material.HasProperty(property))return;
             bool found=_uvPatches.TryGetValue((material,property),out var patch);
+            _everApplied=true;
             if(!found){patch=new UvPatch{Material=material,Property=property,Scalar=scalar,Road=road};if(scalar)patch.BeforeFloat=material.GetFloat(property);else patch.BeforeScale=material.GetTextureScale(property);_uvPatches[(material,property)]=patch;}
             else if(scalar?material.GetFloat(property)!=patch.AppliedFloat:material.GetTextureScale(property)!=patch.AppliedScale)return; // Preserve a later third-party UV edit.
             if(scalar){patch.AppliedFloat=Mod.Settings.RoadSurfaceUv;if(material.GetFloat(property)!=patch.AppliedFloat)material.SetFloat(property,patch.AppliedFloat);}
@@ -417,7 +418,7 @@ namespace MedianGrassReplacement.Systems
                 if(replacement==null)return true; // Unsupported graphics path stays native.
                 _textures[key]=replacement;_bytes+=ParkingAtlasPolicy.Bytes;
             }
-            material.SetTexture(property,replacement);
+            _everApplied=true;material.SetTexture(property,replacement);
             _patches[(material,property)]=new Patch{Material=material,Property=property,Role=5,Before=original,Applied=replacement};
             roadApplied=_roadTexture!=null;walkApplied=_walkTexture!=null;return true;
         }
@@ -473,12 +474,19 @@ namespace MedianGrassReplacement.Systems
             try{UpdateMeasured();}finally{ModDiagnostics.RuntimeCosts.End("GlobalSurfaceMaterialSystem",started);}
         }
         private bool _disabledRestored;
+        // Process-wide: set before Curbside first writes a texture or UV value to
+        // any material. Later cities may still show leftovers, so never reset.
+        private static bool _everApplied;
         private void UpdateMeasured()
         {
             if(!_active||Mod.Settings==null||Mod.Saving)return;
             if(Mod.Settings.DisableTextureReplacement)
             {
-                if(!_disabledRestored){World.GetExistingSystemManaged<QuayBikeMaterialSystem>()?.Restore();_vanilla.RefreshCatalog();RefreshAreaCatalog();RecoverUntrackedAreas();Restore(true);_disabledRestored=true;}
+                // Nothing to undo if no Curbside texture or UV value has reached a
+                // material in this process: skip the whole-material sweeps.
+                if(!_disabledRestored&&(_everApplied||_textures.Count>0||_patches.Count>0||_uvPatches.Count>0))
+                {World.GetExistingSystemManaged<QuayBikeMaterialSystem>()?.Restore();_vanilla.RefreshCatalog();RefreshAreaCatalog();RecoverUntrackedAreas();Restore(true);}
+                _disabledRestored=true;
                 _refresh=true;_discover=false;_uvRefresh=false;return;
             }
             _disabledRestored=false;

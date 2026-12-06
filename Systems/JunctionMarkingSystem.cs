@@ -171,7 +171,13 @@ namespace MedianGrassReplacement.Systems
 
             _initial = true;
 
+            // Start the first full pass a few frames after load, between signals
+            // (+4) and powerlines (+8), so it does not share the curb-line frame.
+            _loadDelayUntil = UnityEngine.Time.frameCount + 6;
+
         }
+
+        private int _loadDelayUntil;
 
         private readonly JunctionReadBatch<Entity> _junctionReadBatch = new JunctionReadBatch<Entity>();
         private Func<Entity,int> _readConnectedRoadCount;
@@ -446,6 +452,7 @@ namespace MedianGrassReplacement.Systems
             }
 
             if (!_active) return;
+            if (UnityEngine.Time.frameCount < _loadDelayUntil) return;
             CurbsideChangePipeline.For(World).Drain(ChangeConsumer.Junction, RequestedNodes);
 
 
