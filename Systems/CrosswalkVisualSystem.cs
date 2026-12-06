@@ -153,10 +153,13 @@ namespace MedianGrassReplacement.Systems
         {
             if(_copies.Count==0){_clonedSources.Clear();return;}
             { CompleteDependency(); Dependency = default; }
-            using(var refs=_references.ToEntityArray(Allocator.Temp))foreach(var entity in refs)
+            // Every entity with a prefab: read the references in bulk.
+            using(var refs=_references.ToEntityArray(Allocator.Temp))
+            using(var prefabs=_references.ToComponentDataArray<PrefabRef>(Allocator.Temp))
+            for(int i=0;i<refs.Length;i++)
             {
-                if(!EntityManager.Exists(entity)||!EntityManager.HasComponent<PrefabRef>(entity))continue;
-                var current=EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab;
+                var entity=refs[i];var current=prefabs[i].m_Prefab;
+                if(!_reverse.ContainsKey(current)||!EntityManager.Exists(entity))continue;
                 if(_reverse.TryGetValue(current,out var original)&&EntityManager.Exists(original))Change(entity,original);
             }
             foreach(var copy in _copies.Values)GeneratedVisualLifecycle.RetireDefinition(World, copy, _reverse[copy]);

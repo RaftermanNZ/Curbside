@@ -29,9 +29,12 @@ namespace MedianGrassReplacement.Systems
         {
             if(native.Count==0)return; // No optional assets: no city-wide actor scan.
             { CompleteDependency(); Dependency = default; }
-            using(var items=actors.ToEntityArray(Allocator.Temp))foreach(var actor in items)
+            // Every placed object: read the references in bulk.
+            using(var items=actors.ToEntityArray(Allocator.Temp))
+            using(var references=actors.ToComponentDataArray<PrefabRef>(Allocator.Temp))
+            for(int i=0;i<items.Length;i++)
             {
-                var custom=EntityManager.GetComponentData<PrefabRef>(actor).m_Prefab;
+                var actor=items[i];var custom=references[i].m_Prefab;
                 if(!native.TryGetValue(custom,out var fallback)||!EntityManager.Exists(fallback))continue;
                 restored[actor]=new KeyValuePair<Entity,Entity>(custom,fallback);
                 NativeVisualInvalidation.SetPrefab(World,actor,fallback);

@@ -219,13 +219,15 @@ namespace MedianGrassReplacement.Systems
 
             foreach (var pair in _copies) reverse[pair.Value] = pair.Key;
 
+            // Every entity with a prefab: read the references in bulk.
             using (var entities = _references.ToEntityArray(Allocator.Temp))
+            using (var references = _references.ToComponentDataArray<PrefabRef>(Allocator.Temp))
 
-                foreach (var entity in entities)
+                for (int index = 0; index < entities.Length; index++)
 
                 {
 
-                    var reference = EntityManager.GetComponentData<PrefabRef>(entity);
+                    var entity = entities[index]; var reference = references[index];
 
                     if (reverse.TryGetValue(reference.m_Prefab, out var original) && EntityManager.Exists(original))
                     {

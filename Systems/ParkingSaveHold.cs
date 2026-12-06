@@ -69,10 +69,12 @@ namespace MedianGrassReplacement.Systems
                 {
                     var reverse = new Dictionary<Entity, Entity>();
                     foreach (var pair in _copies) reverse[pair.Value] = pair.Key;
+                    // Every entity with a prefab: read the references in bulk.
                     using (var entities = _references.ToEntityArray(Allocator.Temp))
-                        foreach (var entity in entities)
+                    using (var references = _references.ToComponentDataArray<PrefabRef>(Allocator.Temp))
+                        for (int i = 0; i < entities.Length; i++)
                         {
-                            var copy = EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab;
+                            var entity = entities[i]; var copy = references[i].m_Prefab;
                             if (!reverse.TryGetValue(copy, out var original) || !EntityManager.Exists(original)) continue;
                             heldReferences.Add(new HeldParkingReference { Entity = entity, Original = original, Copy = copy });
                             EntityManager.SetComponentData(entity, new PrefabRef(original));
