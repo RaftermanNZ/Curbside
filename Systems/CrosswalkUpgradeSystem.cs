@@ -63,6 +63,7 @@ namespace MedianGrassReplacement.Systems
 
         internal PrefabBase FindAsset(string name) { foreach(var asset in Assets())if(asset!=null&&asset.name==name)return asset;return null; }
 
+        internal PrefabBase[] ToolAssets() => Assets();
         private PrefabBase[] Assets() => new[] { LinePrefab, MarkedParkingPrefab, UnmarkedParkingPrefab, TOnlyPrefab, NotchedPrefab, InvisiblePrefab };
 
         internal PrefabBase NativeCrosswalkPrefab;
@@ -159,13 +160,13 @@ namespace MedianGrassReplacement.Systems
 
                     var original = source.GetComponent<UIObject>();
 
-                    if (original != null)
+                    // Another mod may strip Crosswalk's UI entry or toolbar group;
+                    // the copies still get their own entry and register.
+                    _nativeSource = entity; _toolbarGroup = original?.m_Group;
 
                     {
 
-                        _toolbarGroup = original.m_Group; _nativeSource = entity;
-
-                        int offset = 1; foreach (var asset in Assets()) { var ui = asset.GetComponent<UIObject>(); ui.m_Group = null; ui.m_Priority = original.m_Priority + offset++; }
+                        int offset = 1; foreach (var asset in Assets()) { var ui = asset.GetComponent<UIObject>() ?? asset.AddComponent<UIObject>(); ui.m_Group = null; ui.m_Priority = (original != null ? original.m_Priority : 0) + offset++; }
 
                         InvisiblePrefab.GetComponent<UIObject>().m_Icon = "coui://mgr-icons/InvisibleCrosswalk.svg";
 
@@ -193,7 +194,8 @@ namespace MedianGrassReplacement.Systems
 
         {
 
-            if (_toolbarGroup == null || !_prefabs.TryGetEntity(_toolbarGroup, out var group) || !EntityManager.HasBuffer<UIGroupElement>(group)) return false;
+            Entity group = Entity.Null;
+            if (_toolbarGroup != null && (!_prefabs.TryGetEntity(_toolbarGroup, out group) || !EntityManager.HasBuffer<UIGroupElement>(group))) return false;
 
             bool sourceLocked = EntityManager.HasComponent<Locked>(_nativeSource) && EntityManager.IsComponentEnabled<Locked>(_nativeSource);
 
@@ -204,7 +206,7 @@ namespace MedianGrassReplacement.Systems
                 if (!_prefabs.TryGetEntity(prefab, out var entity) || !EntityManager.HasComponent<UIObjectData>(entity)) return false;
 
 
-                var elements=EntityManager.GetBuffer<UIGroupElement>(group);for(int index=elements.Length-1;index>=0;index--)if(elements[index].m_Prefab==entity)elements.RemoveAt(index);
+                if (group != Entity.Null) { var elements=EntityManager.GetBuffer<UIGroupElement>(group);for(int index=elements.Length-1;index>=0;index--)if(elements[index].m_Prefab==entity)elements.RemoveAt(index); }
 
                 var data = EntityManager.GetComponentData<UIObjectData>(entity); data.m_Group = Entity.Null; data.m_Priority = prefab.GetComponent<UIObject>().m_Priority; EntityManager.SetComponentData(entity, data);
 
@@ -214,7 +216,7 @@ namespace MedianGrassReplacement.Systems
 
             }
 
-            Mod.Debug("Crosswalk toolbar entries verified in " + _toolbarGroup.name + "; native lock=" + sourceLocked + "; toolbar refresh signaled."); return true;
+            Mod.Debug("Crosswalk toolbar entries verified in " + (_toolbarGroup != null ? _toolbarGroup.name : "no group") + "; native lock=" + sourceLocked + "; toolbar refresh signaled."); return true;
 
         }
 
