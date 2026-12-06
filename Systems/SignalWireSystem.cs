@@ -137,7 +137,15 @@ namespace MedianGrassReplacement.Systems
         {
             { CompleteDependency(); Dependency = default; }using(var items=owned.ToEntityArray(Allocator.Temp))foreach(var entity in items)GeneratedVisualLifecycle.Retire(World,entity);entries.Clear();
         }
-        public void PreSerialize(Context context){Clear();}
+        public void PreSerialize(Context context){if(GeneratedVisualSaveSystem.HoldsSignals(World))return;Clear();}
+        // A held wire that had to retire during the save: retire its junction's
+        // other wires too and redo that junction's signals after the save.
+        internal static void RequestRebuildAfterSave(World world,Entity wire)
+        {
+            var system=world?.GetExistingSystemManaged<SignalWireSystem>();if(system==null)return;
+            Entity owner=Entity.Null;foreach(var item in system.entries)if(item.Value.Wires.Contains(wire)){owner=item.Key;break;}
+            if(owner==Entity.Null)return;system.Remove(owner);FarSideLightSystem.Queue(owner);
+        }
         protected override void OnGameLoadingComplete(Purpose purpose,GameMode mode){base.OnGameLoadingComplete(purpose,mode);active=(mode&GameMode.GameOrEditor)!=GameMode.None;retry=next=0;}
         protected override void OnGamePreload(Purpose purpose,GameMode mode){Clear();cable=Entity.Null;pending=null;notified=registered=active=false;base.OnGamePreload(purpose,mode);}
         protected override void OnDestroy(){Clear();base.OnDestroy();}

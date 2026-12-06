@@ -41,7 +41,9 @@ namespace MedianGrassReplacement.Systems
     // scaled pole definitions carry the Prefab tag with PrefabData disabled,
     // so no default query (prefab index or serializer) sees them.
     // Fixed parking keeps its private definitions too (ParkingSaveHold).
-    // Signals, lamps, signal wires and street lighting still use the old teardown.
+    // Signals keep their applied props too (SignalSaveHold): values are swapped
+    // to vanilla for the file only, and signal wires are held like powerlines.
+    // Street lighting still uses the old teardown.
     public partial class GeneratedVisualSaveSystem
     {
         private struct DetachedLane
@@ -59,9 +61,13 @@ namespace MedianGrassReplacement.Systems
         private readonly List<Entity> strippedJunction = new List<Entity>();
         private readonly List<KeyValuePair<Entity, RDCHiddenDecal>> strippedDecals = new List<KeyValuePair<Entity, RDCHiddenDecal>>();
         private EntityQuery heldPaintQuery, heldVisualQuery, replacedQuery, junctionQuery, decalQuery;
-        private bool powerlinesHeld, parkingHeld;
+        private bool powerlinesHeld, parkingHeld, signalsHeld;
         // Paint only, or paint and visual powerlines when the serializer skips Prefab-tagged definitions.
-        private EntityQuery HeldQuery => powerlinesHeld ? heldVisualQuery : heldPaintQuery;
+        private EntityQuery HeldQuery => powerlinesHeld || signalsHeld ? heldVisualQuery : heldPaintQuery;
+        // heldVisualQuery also matches families that fell back to the old path.
+        private bool InHold(Entity entity)
+            => EntityManager.HasComponent<MGRVisualPowerlineRuntime>(entity) ? powerlinesHeld
+             : EntityManager.HasComponent<MGRSignalWire>(entity) ? signalsHeld : true;
 
         // Paint systems ask this in their save callbacks: true means "keep
         // your state and visuals; the hold covers the file".
@@ -76,6 +82,11 @@ namespace MedianGrassReplacement.Systems
         {
             var save = world?.GetExistingSystemManaged<GeneratedVisualSaveSystem>();
             return save != null && save.paintHoldPlanned && save.powerlinesHeld;
+        }
+        internal static bool HoldsSignals(World world)
+        {
+            var save = world?.GetExistingSystemManaged<GeneratedVisualSaveSystem>();
+            return save != null && save.paintHoldPlanned && save.signalsHeld;
         }
         internal static bool HoldsParking(World world)
         {
@@ -121,7 +132,7 @@ namespace MedianGrassReplacement.Systems
             });
             heldVisualQuery = GetEntityQuery(new EntityQueryDesc
             {
-                Any = new[] { ComponentType.ReadOnly<MGRCurbMarking>(), ComponentType.ReadOnly<MGRIntersectionPaint>(), ComponentType.ReadOnly<MGRVisualPowerlineRuntime>() },
+                Any = new[] { ComponentType.ReadOnly<MGRCurbMarking>(), ComponentType.ReadOnly<MGRIntersectionPaint>(), ComponentType.ReadOnly<MGRVisualPowerlineRuntime>(), ComponentType.ReadOnly<MGRSignalWire>() },
                 None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<MGRTemporaryPreviewPaint>() }
             });
             replacedQuery = GetEntityQuery(ComponentType.ReadOnly<MGRReplacedPaint>());
@@ -156,15 +167,16 @@ namespace MedianGrassReplacement.Systems
             return true;
         }
 
+        // Signal wires are native cable lanes spawned like powerline wires.
         private bool HoldableActor(Entity entity)
-            => EntityManager.HasComponent<MGRVisualPowerlineRuntime>(entity) ? PowerlineHoldable(entity) : Holdable(entity);
+            => EntityManager.HasComponent<MGRVisualPowerlineRuntime>(entity) || EntityManager.HasComponent<MGRSignalWire>(entity) ? PowerlineHoldable(entity) : Holdable(entity);
 
         // Save start, before the native GPU-frame wait. Plan the hold only when
         // every committed paint actor qualifies; otherwise the old path runs
         // unchanged for the whole save.
         private void PlanPaintHold()
         {
-            paintHoldPlanned = false; powerlinesHeld = false; parkingHeld = false;
+            paintHoldPlanned = false; powerlinesHeld = false; parkingHeld = false; signalsHeld = false;
             if (paintHeld) ReleasePaint();
             if (!MarkingSerializationProfile.Supported)
             {
@@ -181,6 +193,17 @@ namespace MedianGrassReplacement.Systems
             parkingHeld = MarkingSerializationQuery.SupportsHeldDefinitions(World);
             if (!powerlinesHeld) Mod.Log.Warn("Save powerline hold not used: the native serializer query no longer skips prefab definitions.");
             if (!parkingHeld) Mod.Log.Warn("Save parking hold not used: a native prefab save query no longer skips disabled definitions.");
+            // Signal props only swap component values; their wires need the
+            // same checks as powerline wires.
+            signalsHeld = true;
+            using (var actors = heldVisualQuery.ToEntityArray(Allocator.Temp))
+                foreach (var actor in actors)
+                    if (EntityManager.HasComponent<MGRSignalWire>(actor) && !PowerlineHoldable(actor))
+                    {
+                        Mod.Log.Warn("Save signal hold not used: wire " + actor + " cannot be held; signals are redone after this save.");
+                        signalsHeld = false;
+                        break;
+                    }
             if (powerlinesHeld)
                 using (var actors = heldVisualQuery.ToEntityArray(Allocator.Temp))
                     foreach (var actor in actors)
@@ -203,7 +226,7 @@ namespace MedianGrassReplacement.Systems
 
         // Early retirement skips paint the hold will keep.
         private bool HeldByPlan(Entity entity)
-            => paintHoldPlanned && HeldQuery.Matches(entity);
+            => paintHoldPlanned && HeldQuery.Matches(entity) && InHold(entity);
 
         // Coordinator, before BeginPrefabSerialization (same native update as
         // the serializer). Every committed paint actor is held; one that no
@@ -216,6 +239,7 @@ namespace MedianGrassReplacement.Systems
             using (var all = HeldQuery.ToEntityArray(Allocator.Temp))
                 foreach (var actor in all)
                 {
+                    if (!InHold(actor)) continue;
                     if (HoldableActor(actor)) actors.Add(actor);
                     else
                     {
@@ -223,6 +247,7 @@ namespace MedianGrassReplacement.Systems
                         // The powerline system keeps its records through a hold;
                         // a retired pole or wire means it must start over.
                         if (EntityManager.HasComponent<MGRVisualPowerlineRuntime>(actor)) VisualPowerlineSystem.RequestRebuildAfterSave();
+                        if (EntityManager.HasComponent<MGRSignalWire>(actor)) SignalWireSystem.RequestRebuildAfterSave(World, actor);
                         GeneratedVisualLifecycle.RetireNow(World, actor);
                     }
                 }
@@ -274,9 +299,12 @@ namespace MedianGrassReplacement.Systems
                 ReleasePaint();
                 throw;
             }
-            int poles = 0; foreach (var actor in heldPaint) if (EntityManager.HasComponent<MGRVisualPowerlineRuntime>(actor)) poles++;
+            int poles = 0, wires = 0;
+            foreach (var actor in heldPaint)
+                if (EntityManager.HasComponent<MGRVisualPowerlineRuntime>(actor)) poles++;
+                else if (EntityManager.HasComponent<MGRSignalWire>(actor)) wires++;
             Mod.Log.Info("Save paint hold: actors=" + heldPaint.Count + " (powerlines=" + (powerlinesHeld ? poles.ToString() : "old teardown")
-                + ", parking=" + (parkingHeld ? "held" : "old teardown") + ") laneLinks=" + detachedLanes.Count
+                + ", parking=" + (parkingHeld ? "held" : "old teardown") + ", signalWires=" + (signalsHeld ? wires.ToString() : "old teardown") + ") laneLinks=" + detachedLanes.Count
                 + " nativeTags=" + (strippedReplaced.Count + strippedJunction.Count + strippedDecals.Count) + "; nothing deleted or rebuilt.");
         }
 
@@ -301,6 +329,7 @@ namespace MedianGrassReplacement.Systems
             // Parking definitions are held by their own system; release them
             // on every path that releases paint.
             World.GetExistingSystemManaged<FixedParkingSystem>()?.ReleaseSaveHold();
+            World.GetExistingSystemManaged<FarSideLightSystem>()?.ReleaseSaveHold();
             if (!paintHeld) { ClearHoldRecords(); return; }
             paintHeld = false;
             EntityManager.CompleteAllTrackedJobs();
@@ -353,13 +382,13 @@ namespace MedianGrassReplacement.Systems
         private void EndPaintHold()
         {
             ReleasePaint();
-            paintHoldPlanned = false; powerlinesHeld = false; parkingHeld = false;
+            paintHoldPlanned = false; powerlinesHeld = false; parkingHeld = false; signalsHeld = false;
         }
 
         // A loaded city replaces every entity; drop records without touching them.
         private void ForgetPaintHold()
         {
-            paintHeld = false; paintHoldPlanned = false; powerlinesHeld = false; parkingHeld = false;
+            paintHeld = false; paintHoldPlanned = false; powerlinesHeld = false; parkingHeld = false; signalsHeld = false;
             ClearHoldRecords();
         }
     }

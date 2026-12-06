@@ -531,7 +531,7 @@ namespace MedianGrassReplacement.Systems
             InitializeNativeSignalEvents();
         }
 
-        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _active = false; junctionFootprints.Clear(); sidewalkFootprints.Clear(); Restore(); }
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _active = false; junctionFootprints.Clear(); sidewalkFootprints.Clear(); ForgetSaveHold(); Restore(); }
 
         // Load stagger: the first frame after a load also runs every other
         // Curbside system's initial pass. Signals start a few frames later.
@@ -1581,6 +1581,8 @@ namespace MedianGrassReplacement.Systems
 
         public void PreSerialize(Context context)
         {
+            // With the save hold planned, swap values in place (SignalSaveHold).
+            if (GeneratedVisualSaveSystem.HoldsSignals(World)) { HoldSignalsForSave(); return; }
             { CompleteDependency(); Dependency = default; }ClearGeneratedLamps(true);var hidden=new List<Entity>(_hiddenSignals.Keys);foreach(var prop in hidden)ReleaseHiddenSignal(prop);Mod.Log.Info("Signal save preparation: restoring "+_moved.Count+" controlled props.");
             foreach(var item in _moved)Undo(item.Key,item.Value,true);
             foreach(var item in _lamps)Undo(item.Key,item.Value,true);_lamps.Clear();
