@@ -87,10 +87,11 @@ namespace MedianGrassReplacement.Systems
         {
             bool serializerExit = serializerScopeOpen;
             serializerScopeOpen = false;
-            bool signalsHeld = HoldsSignals(World);
             // Serializer exit: the paint hold is released here too, before
-            // any frame renders (see SaveVisualHold).
+            // any frame renders (see SaveVisualHold). The plan flags survive
+            // the release; they are cleared at save end.
             ReleasePaint();
+            bool signalsHeld = HoldsSignals(World);
             RestoreExcludedMarkings();
             // With the signal hold nothing stays undone after this point, so
             // vehicles and pedestrians animate again while the file is written

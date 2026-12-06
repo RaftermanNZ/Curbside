@@ -67,7 +67,7 @@ try{
  # and only when signals were held (otherwise they are redone after the save).
  $m=Method $a $save 'RestoreMarkingSerializationScope'
  $held=Calls $m 'HoldsSignals';$release=Calls $m 'ReleasePaint';$restore=Calls $m 'RestoreExcludedMarkings';$resume=Calls $m 'End'
- if($held.Count -ne 1 -or $release.Count -ne 1 -or $restore.Count -ne 1 -or $resume.Count -ne 1 -or $held[0] -ge $release[0] -or $release[0] -ge $restore[0] -or $restore[0] -ge $resume[0]){Fail 'Serializer exit must release every hold before resuming animation, gated on the signal hold'}
+ if($held.Count -ne 1 -or $release.Count -ne 1 -or $restore.Count -ne 1 -or $resume.Count -ne 1 -or $release[0] -ge $held[0] -or $held[0] -ge $restore[0] -or $restore[0] -ge $resume[0]){Fail 'Serializer exit must release every hold before resuming animation, gated on the signal hold'}
  if((Calls (Method $a $save 'PrepareBeforeSaveFrame') 'End').Count){Fail 'Save start must not resume animation'}
  foreach($type in 'SignalPreviewSystem','StreetLightingSystem','ApproachStopSystem','SignalAssetSaveSystem'){
   $m=Method $a "MedianGrassReplacement.Systems.$type" 'PreSerialize'
