@@ -212,6 +212,7 @@ namespace MedianGrassReplacement.Systems
         internal void PrepareBeforeSaveFrame()
         {
             { CompleteDependency(); Dependency = default; }
+            serializerScopeOpen = false; // A failed earlier save never ends this one's guard.
             earlyRetired.Clear();
             ClearEarlyCompletion();
             PlanPaintHold();

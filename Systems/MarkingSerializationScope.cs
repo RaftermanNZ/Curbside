@@ -55,6 +55,7 @@ namespace MedianGrassReplacement.Systems
         // new exclusion or delete a previously held actor at this late boundary.
         internal void BeginMarkingSerializationScope()
         {
+            serializerScopeOpen = true;
             if (!MarkingRetention.Active) return;
             NativeVisualInvalidation.CompleteReaders(World);
             // This entry is registered after native BeginPrefabSerialization.
@@ -79,11 +80,28 @@ namespace MedianGrassReplacement.Systems
             }
         }
 
+        // Set at serializer entry; only the matching exit may end the guard.
+        private bool serializerScopeOpen;
+
         internal void RestoreMarkingSerializationScope()
         {
+            bool serializerExit = serializerScopeOpen;
+            serializerScopeOpen = false;
+            bool signalsHeld = HoldsSignals(World);
             // Serializer exit: the paint hold is released here too, before
             // any frame renders (see SaveVisualHold).
             ReleasePaint();
+            RestoreExcludedMarkings();
+            // With the signal hold nothing stays undone after this point, so
+            // vehicles and pedestrians animate again while the file is written
+            // instead of staying frozen until the save completes. Without the
+            // hold, signals are redone after the save and the guard stays on
+            // until save end as before.
+            if (serializerExit && signalsHeld) SignalSaveAnimationGuard.End();
+        }
+
+        private void RestoreExcludedMarkings()
+        {
             if (serializationExcludedMarkings.Count == 0) return;
             NativeVisualInvalidation.CompleteReaders(World);
             using (var actors = new NativeList<Entity>(serializationExcludedMarkings.Count, Allocator.Temp))

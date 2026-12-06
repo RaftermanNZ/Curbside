@@ -63,6 +63,12 @@ try{
  $m=Method $a $save 'ReleasePaint'
  $firstCall=@($m.Body.Instructions|Where-Object {$_.Operand -is [Mono.Cecil.MethodReference] -and $_.Operand.Name -notmatch '^(get_World|GetExistingSystemManaged)'}|Select-Object -First 1)
  if($firstCall[0].Operand.Name -ne 'ReleaseSaveHold'){Fail 'ReleasePaint must release the parking hold first'}
+ # Animation resumes at serializer exit only after every hold is released,
+ # and only when signals were held (otherwise they are redone after the save).
+ $m=Method $a $save 'RestoreMarkingSerializationScope'
+ $held=Calls $m 'HoldsSignals';$release=Calls $m 'ReleasePaint';$restore=Calls $m 'RestoreExcludedMarkings';$resume=Calls $m 'End'
+ if($held.Count -ne 1 -or $release.Count -ne 1 -or $restore.Count -ne 1 -or $resume.Count -ne 1 -or $held[0] -ge $release[0] -or $release[0] -ge $restore[0] -or $restore[0] -ge $resume[0]){Fail 'Serializer exit must release every hold before resuming animation, gated on the signal hold'}
+ if((Calls (Method $a $save 'PrepareBeforeSaveFrame') 'End').Count){Fail 'Save start must not resume animation'}
  foreach($type in 'SignalPreviewSystem','StreetLightingSystem','ApproachStopSystem','SignalAssetSaveSystem'){
   $m=Method $a "MedianGrassReplacement.Systems.$type" 'PreSerialize'
   foreach($check in 'HoldsPaint','HoldsPowerlines','HoldsParking','HoldsSignals'){if((Calls $m $check).Count){Fail "$type is not covered by a save hold and must keep its teardown"}}
@@ -103,4 +109,4 @@ try{
  if(-not ($begin -ge 0 -and $begin -lt $ser -and $ser -lt $end)){Fail "Serialize phase order changed: $($order -join ',')"}
 }finally{$a.Dispose();$g.Dispose();$core.Dispose()}
 if($failures.Count){$failures|ForEach-Object {"FAIL $_"};exit 1}
-'PASS SaveHold: plan before retention; hold before the final sweep; release first at serializer exit and on save end/load; paint family plus powerlines, parking and signals behind their own checks; hidden native items re-hidden while saving; three derived native tags; native serializer facts unchanged.'
+'PASS SaveHold: plan before retention; animation resumes at serializer exit only after release with signals held; hold before the final sweep; release first at serializer exit and on save end/load; paint family plus powerlines, parking and signals behind their own checks; hidden native items re-hidden while saving; three derived native tags; native serializer facts unchanged.'
