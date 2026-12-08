@@ -93,6 +93,11 @@ namespace MedianGrassReplacement.Systems
         // every source so several fits cannot land in one frame.
         private bool _catchUp = true;
         private int MinimumPerFrame => _catchUp ? 8 : 1;
+        // Catch-up after a load or full refresh uses the edit budget, not the
+        // 2 ms background budget, so a city's paint does not trickle in over
+        // hundreds of frames.
+        private const double CatchUpBudgetMs = EditBudgetMs;
+        private double BackgroundBudgetMs => _catchUp ? CatchUpBudgetMs : 2;
 
         private readonly HashSet<Entity> _clipFailures = new HashSet<Entity>();
 
@@ -147,6 +152,29 @@ namespace MedianGrassReplacement.Systems
         // Not used for the first pass after a load or catalog change, which
         // keeps the ordinary budget. Sources still left in _sourceOrder are
         // skipped by the ordinary loop through _processedClicks.
+        // Catch-up order: junctions nearest the camera first, so the part of the
+        // city on screen is finished in the first frames. Order only; the same
+        // sources are reconciled either way.
+        private readonly List<(float Distance, Entity Source)> _nearest = new List<(float, Entity)>();
+        private List<(float Distance, Entity Source)> NearestFirst(HashSet<Entity> sources)
+        {
+            _nearest.Clear();
+            var camera = World.GetExistingSystemManaged<Game.Rendering.CameraUpdateSystem>();
+            Unity.Mathematics.float3 eye = camera != null ? camera.position : default;
+            foreach (var source in sources)
+            {
+                float distance = float.MaxValue;
+                if (EntityManager.Exists(source) && EntityManager.HasComponent<Game.Net.Curve>(source))
+                {
+                    var a = EntityManager.GetComponentData<Game.Net.Curve>(source).m_Bezier.a;
+                    distance = Unity.Mathematics.math.distancesq(a.xz, eye.xz);
+                }
+                _nearest.Add((distance, source));
+            }
+            _nearest.Sort((x, y) => x.Distance.CompareTo(y.Distance));
+            return _nearest;
+        }
+
         private void ProcessEditWork(System.Diagnostics.Stopwatch watch, ref int processed)
         {
             if (_initial || _editWork.Count == 0) { _editWork.Clear(); return; }
@@ -1006,7 +1034,8 @@ namespace MedianGrassReplacement.Systems
                 }
             int processed = 0;
 
-                foreach(var requested in pending)_sourceOrder.Add(requested);
+                if(_catchUp&&pending.Count>1)foreach(var item in NearestFirst(pending))_sourceOrder.Add(item.Source);
+                else foreach(var requested in pending)_sourceOrder.Add(requested);
                 _processedClicks.Clear();
                 // User-selected crossings must not wait behind a city-wide
                 // refresh. Keep the same total work/time budget and reserve
@@ -1020,7 +1049,7 @@ namespace MedianGrassReplacement.Systems
                 ProcessEditWork(watch, ref processed);
                 while(_sourceOrder.Count>0)
                 {
-                    if(processed>=128||(processed>=MinimumPerFrame&&watch.Elapsed.TotalMilliseconds>=2))break;
+                    if(processed>=128||(processed>=MinimumPerFrame&&watch.Elapsed.TotalMilliseconds>=BackgroundBudgetMs))break;
                     if(!_sourceOrder.Take(out var source))break;
                     if(_processedClicks.Contains(source))continue;
                     Reconcile(source);processed++;
