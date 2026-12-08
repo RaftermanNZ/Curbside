@@ -462,6 +462,7 @@
   "This junction upgrade is already applied.": "Denne veikryssoppgraderingen er allerede brukt.",
   "This junction upgrade is already removed.": "Denne veikryssoppgraderingen er allerede fjernet.",
   "This tool could not be activated. Try again after the city finishes loading.": "Dette verktøyet kunne ikke aktiveres. Prøv igjen etter at byen er ferdig med å laste.",
+  "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.": "Strekede og usynlige gangfelt er ikke tilgjengelige i denne versjonen av spillet. Send Curbside-loggen din til mod-forfatteren.",
   "Tool closed. Existing upgrades are unchanged.": "Verktøyet er lukket. Eksisterende oppgraderinger er uendret.",
   "Tool unavailable: the native road-service asset is still loading or locked.": "Verktøy utilgjengelig: den native veiservice-ressursen lastes fortsatt eller er låst.",
   "Traffic": "Trafikk",

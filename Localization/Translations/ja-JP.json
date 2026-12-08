@@ -462,6 +462,7 @@
   "This junction upgrade is already applied.": "このジャンクションアップグレードはすでに適用されています。",
   "This junction upgrade is already removed.": "このジャンクションアップグレードはすでに削除されています。",
   "This tool could not be activated. Try again after the city finishes loading.": "このツールを有効化できませんでした。市のロードが完了した後に再度試してください。",
+  "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.": "このゲームのビルドでは、ライン横断歩道と透明横断歩道は使用できません。Curbside のログを MOD 作者に送ってください。",
   "Tool closed. Existing upgrades are unchanged.": "ツールを閉じました。既存のアップグレードは変更されません。",
   "Tool unavailable: the native road-service asset is still loading or locked.": "ツール利用不可：ネイティブルートサービスのアセットがまだ読み込み中かロックされています。",
   "Traffic": "交通",

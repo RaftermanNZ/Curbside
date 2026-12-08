@@ -462,6 +462,7 @@
   "This junction upgrade is already applied.": "Þessi tenginguppfærsla hefur þegar verið notuð.",
   "This junction upgrade is already removed.": "Þessi tenginguppfærsla hefur þegar verið fjarlægð.",
   "This tool could not be activated. Try again after the city finishes loading.": "Ekki tókst að virkja þetta tól. Reyndu aftur þegar borgin hefur hlaðist.",
+  "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.": "Línumerktar og ósýnilegar gangbrautir eru ekki í boði í þessari útgáfu leiksins. Vinsamlegast sendu Curbside-skrána þína til höfundar viðbótarinnar.",
   "Tool closed. Existing upgrades are unchanged.": "Tólið lokað. Núverandi uppfærslur eru óbreyttar.",
   "Tool unavailable: the native road-service asset is still loading or locked.": "Tól ekki tiltækt: innbyggður vegþjónusta-líkan enn að hlaðast eða låst.",
   "Traffic": "Umferð",

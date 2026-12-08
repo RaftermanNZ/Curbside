@@ -462,6 +462,7 @@
   "This junction upgrade is already applied.": "이 교차로 업그레이드는 이미 적용되었습니다.",
   "This junction upgrade is already removed.": "이 교차로 업그레이드는 이미 제거되었습니다.",
   "This tool could not be activated. Try again after the city finishes loading.": "이 도구를 활성화할 수 없습니다. 도시 로딩이 완료된 후 다시 시도하세요.",
+  "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.": "이 게임 빌드에서는 선 횡단보도와 보이지 않는 횡단보도를 사용할 수 없습니다. Curbside 로그를 모드 제작자에게 보내 주세요.",
   "Tool closed. Existing upgrades are unchanged.": "도구가 닫혔습니다. 기존 업그레이드는 변경되지 않았습니다.",
   "Tool unavailable: the native road-service asset is still loading or locked.": "도구를 사용할 수 없음: 네이티브 도로 서비스 자산이 아직 로딩 중이거나 잠겨 있습니다.",
   "Traffic": "교통",

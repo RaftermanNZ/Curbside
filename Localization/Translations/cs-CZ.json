@@ -462,6 +462,7 @@
   "This junction upgrade is already applied.": "Toto vylepšení křižovatky již bylo použito.",
   "This junction upgrade is already removed.": "Toto vylepšení křižovatky již bylo odstraněno.",
   "This tool could not be activated. Try again after the city finishes loading.": "Tento nástroj nelze aktivovat. Zkuste to znovu po dokončení načítání města.",
+  "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.": "Čárové a neviditelné přechody nejsou v tomto sestavení hry k dispozici. Pošlete prosím svůj protokol Curbside autorovi módu.",
   "Tool closed. Existing upgrades are unchanged.": "Nástroj uzavřen. Stávající vylepšení zůstávají beze změny.",
   "Tool unavailable: the native road-service asset is still loading or locked.": "Nástroj nedostupný: nativní prostředek silniční služby se stále načítá nebo je zamčený.",
   "Traffic": "Doprava",

@@ -462,6 +462,7 @@
   "This junction upgrade is already applied.": "This junction upgrade is already applied.",
   "This junction upgrade is already removed.": "This junction upgrade is already removed.",
   "This tool could not be activated. Try again after the city finishes loading.": "This tool could not be activated. Try again after the city finishes loading.",
+  "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.": "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.",
   "Tool closed. Existing upgrades are unchanged.": "Tool closed. Existing upgrades are unchanged.",
   "Tool unavailable: the native road-service asset is still loading or locked.": "Tool unavailable: the native road-service asset is still loading or locked.",
   "Traffic": "Traffic",

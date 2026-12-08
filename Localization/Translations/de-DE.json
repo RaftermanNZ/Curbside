@@ -462,6 +462,7 @@
   "This junction upgrade is already applied.": "Dieses Kreuzungs-Upgrade ist bereits angewendet.",
   "This junction upgrade is already removed.": "Dieses Kreuzungs-Upgrade ist bereits entfernt.",
   "This tool could not be activated. Try again after the city finishes loading.": "Dieses Werkzeug konnte nicht aktiviert werden. Versuchen Sie es erneut, nachdem die Stadt vollständig geladen ist.",
+  "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.": "Linierte und unsichtbare Fußgängerüberwege sind in diesem Spiel-Build nicht verfügbar. Bitte sende dein Curbside-Protokoll an den Mod-Autor.",
   "Tool closed. Existing upgrades are unchanged.": "Werkzeug geschlossen. Bestehende Upgrades bleiben unverändert.",
   "Tool unavailable: the native road-service asset is still loading or locked.": "Werkzeug nicht verfügbar: Das native Straßen-Service-Asset wird noch geladen oder ist gesperrt.",
   "Traffic": "Verkehr",

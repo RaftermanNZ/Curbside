@@ -462,6 +462,7 @@
   "This junction upgrade is already applied.": "Це оновлення перехрестя вже застосовано.",
   "This junction upgrade is already removed.": "Це оновлення перехрестя вже видалено.",
   "This tool could not be activated. Try again after the city finishes loading.": "Цей інструмент не вдалося активувати. Спробуйте ще раз після завантаження міста.",
+  "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.": "Лінійні та невидимі пішохідні переходи недоступні в цій збірці гри. Надішліть журнал Curbside авторові мода.",
   "Tool closed. Existing upgrades are unchanged.": "Інструмент закрито. Існуючі оновлення не змінилися.",
   "Tool unavailable: the native road-service asset is still loading or locked.": "Інструмент недоступний: рідний ресурс дорожнього сервісу все ще завантажується або заблокований.",
   "Traffic": "Рух",

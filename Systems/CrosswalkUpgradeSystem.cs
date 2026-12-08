@@ -268,6 +268,9 @@ namespace MedianGrassReplacement.Systems
 
         }
 
+        internal const string UnreviewedBuildStatus = "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.";
+        internal bool NeedsReviewedBuild => World.GetExistingSystemManaged<NativeCrosswalkDragSystem>()?.Ready != true;
+
         internal bool LaunchNativeCrosswalk() => LaunchCrosswalkMode(false);
         internal bool LaunchNativeZebraCrosswalk() => LaunchCrosswalkMode(false,false);
 
@@ -279,7 +282,7 @@ namespace MedianGrassReplacement.Systems
 
             if (NativeCrosswalkPrefab == null) return false;
             if ((line || invisible) && World.GetExistingSystemManaged<NativeCrosswalkDragSystem>()?.Ready != true)
-            { CrossingStatus="Native crosswalk appearance upgrades are unavailable on this game runtime."; return false; }
+            { CrossingStatus=UnreviewedBuildStatus; return false; }
 
             _launchingNative = true;
 

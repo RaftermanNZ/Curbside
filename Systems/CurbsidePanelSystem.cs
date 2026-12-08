@@ -262,6 +262,9 @@ namespace MedianGrassReplacement.Systems
                 SetActive(index);
                 _nextInspect = 0f;
             }
+            else if ((entry.Asset == CrosswalkUpgradeSystem.LineName || entry.Asset == CrosswalkUpgradeSystem.InvisibleName)
+                && World.GetOrCreateSystemManaged<CrosswalkUpgradeSystem>().NeedsReviewedBuild)
+                SetStatus(CrosswalkUpgradeSystem.UnreviewedBuildStatus); // Waiting for loading would not help.
             else SetStatus("This tool could not be activated. Try again after the city finishes loading.");
         }
 

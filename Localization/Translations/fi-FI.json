@@ -462,6 +462,7 @@
   "This junction upgrade is already applied.": "Tämä risteyspäivitys on jo käytössä.",
   "This junction upgrade is already removed.": "Tämä risteyspäivitys on jo poistettu.",
   "This tool could not be activated. Try again after the city finishes loading.": "Tätä työkalua ei voitu aktivoida. Yritä uudelleen, kun kaupunki on latautunut.",
+  "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.": "Viivoitetut ja näkymättömät suojatiet eivät ole käytettävissä tässä pelin versiossa. Lähetä Curbside-lokisi modin tekijälle.",
   "Tool closed. Existing upgrades are unchanged.": "Työkalu suljettu. Nykyiset päivitykset eivät muutu.",
   "Tool unavailable: the native road-service asset is still loading or locked.": "Työkalu ei saatavilla: natiivinen tiepalvelun resurssi latautuu vielä tai on lukittu.",
   "Traffic": "Liikenne",

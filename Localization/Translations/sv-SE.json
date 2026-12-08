@@ -462,6 +462,7 @@
   "This junction upgrade is already applied.": "Denna korsningsuppgradering är redan tillämpad.",
   "This junction upgrade is already removed.": "Denna korsningsuppgradering är redan borttagen.",
   "This tool could not be activated. Try again after the city finishes loading.": "Detta verktyg kunde inte aktiveras. Försök igen när staden har avslutat laddningen.",
+  "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.": "Linjerade och osynliga övergångsställen är inte tillgängliga i den här versionen av spelet. Skicka din Curbside-logg till modens skapare.",
   "Tool closed. Existing upgrades are unchanged.": "Verktyget stängdes. Befintliga uppgraderingar är oförändrade.",
   "Tool unavailable: the native road-service asset is still loading or locked.": "Verktyg otillgängligt: den inhemska vägserviceresursen laddas fortfarande eller är låst.",
   "Traffic": "Trafik",

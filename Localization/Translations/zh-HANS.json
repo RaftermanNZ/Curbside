@@ -462,6 +462,7 @@
   "This junction upgrade is already applied.": "此交叉口升级已应用。",
   "This junction upgrade is already removed.": "此交叉口升级已移除。",
   "This tool could not be activated. Try again after the city finishes loading.": "无法激活此工具。请在城市加载完成后重试。",
+  "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.": "此游戏版本无法使用线条人行横道和隐形人行横道。请将您的 Curbside 日志发送给模组作者。",
   "Tool closed. Existing upgrades are unchanged.": "工具已关闭。现有升级保持不变。",
   "Tool unavailable: the native road-service asset is still loading or locked.": "工具不可用：本地道路服务资源仍在加载或已被锁定。",
   "Traffic": "交通",

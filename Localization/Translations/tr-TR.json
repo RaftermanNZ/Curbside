@@ -462,6 +462,7 @@
   "This junction upgrade is already applied.": "Bu kavşak yükseltmesi zaten uygulanmış.",
   "This junction upgrade is already removed.": "Bu kavşak yükseltmesi zaten kaldırılmış.",
   "This tool could not be activated. Try again after the city finishes loading.": "Bu araç etkinleştirilemedi. Şehri yükleme tamamlandıktan sonra tekrar deneyin.",
+  "Lined and invisible crosswalks are not available on this game build. Please send your Curbside log to the mod author.": "Çizgili ve görünmez yaya geçitleri bu oyun sürümünde kullanılamıyor. Lütfen Curbside günlüğünüzü mod yapımcısına gönderin.",
   "Tool closed. Existing upgrades are unchanged.": "Araç kapatıldı. Mevcut yükseltmeler değişmeden kaldı.",
   "Tool unavailable: the native road-service asset is still loading or locked.": "Araç kullanılamıyor: yerel yol servisi aracı hala yükleniyor veya kilitli.",
   "Traffic": "Trafik",

@@ -40,5 +40,19 @@ namespace MedianGrassReplacement.Systems
             foreach (var build in Builds) if (build[0] == game && build[1] == entities && build[2] == core) return true;
             return false;
         }
+
+        // One startup line, so a player's log says which build they run. The
+        // same game version can ship as a different build (another store or a
+        // hotfix); its module IDs then differ and the gated features stay off.
+        internal static string Describe()
+        {
+            Guid game = typeof(global::Game.Serialization.SerializerSystem).Module.ModuleVersionId;
+            Guid entities = typeof(Unity.Entities.EntityQuery).Module.ModuleVersionId;
+            Guid core = typeof(Colossal.Serialization.Entities.IWriter).Module.ModuleVersionId;
+            bool reviewed = Release(game, entities, core);
+            return "Game build: version=" + UnityEngine.Application.version + " platform=" + UnityEngine.Application.platform
+                + " Game=" + game + " Entities=" + entities + " Core=" + core + " reviewed=" + reviewed
+                + (reviewed ? "." : ". Not a build Curbside has reviewed: lined and invisible crosswalks and native visibility ownership stay off; other tools use their general paths.");
+        }
     }
 }
