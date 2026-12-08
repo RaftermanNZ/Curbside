@@ -201,8 +201,8 @@ namespace MedianGrassReplacement.Systems
                 data.m_Priority = ui.m_Priority;
                 EntityManager.SetComponentData(entity, data);
                 // Only our decorative paint surfaces are immediately available.
+                // Locked alone; Unlock is a one-frame game event, not prefab state.
                 if (EntityManager.HasComponent<Locked>(entity)) EntityManager.SetComponentEnabled<Locked>(entity, false);
-                if (!EntityManager.HasComponent<Unlock>(entity)) EntityManager.AddComponent<Unlock>(entity);
             }
             Mod.Log.Info("Curbside sidewalk and roadway entries attached to surface group: " + group.name);
             return true;

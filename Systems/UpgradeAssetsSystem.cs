@@ -106,11 +106,12 @@ namespace MedianGrassReplacement.Systems
 
         private void ApplyLock(bool locked)
         {
+            // Lock state is the Locked flag alone. Unlock is the game's one-frame
+            // event naming an unlocked prefab; it never belongs on a prefab entity.
             for (int i = 0; i < Names.Length; i++)
             {
                 if (!_prefabs.TryGetEntity(_assets[i], out var entity)) continue;
                 if (EntityManager.HasComponent<Locked>(entity)) EntityManager.SetComponentEnabled<Locked>(entity, locked);
-                if (!locked && !EntityManager.HasComponent<Unlock>(entity)) EntityManager.AddComponent<Unlock>(entity);
             }
             // The crosswalk and parking tools are separate Crosswalk copies.
             var crossings = World.GetExistingSystemManaged<CrosswalkUpgradeSystem>();
@@ -119,7 +120,6 @@ namespace MedianGrassReplacement.Systems
             {
                 if (asset == null || !_prefabs.TryGetEntity(asset, out var entity)) continue;
                 if (EntityManager.HasComponent<Locked>(entity)) EntityManager.SetComponentEnabled<Locked>(entity, locked);
-                if (!locked && !EntityManager.HasComponent<Unlock>(entity)) EntityManager.AddComponent<Unlock>(entity);
             }
         }
     }

@@ -212,7 +212,6 @@ namespace MedianGrassReplacement.Systems
 
                 if (EntityManager.HasComponent<Locked>(entity)) EntityManager.SetComponentEnabled<Locked>(entity, sourceLocked);
 
-                if (!sourceLocked && !EntityManager.HasComponent<Unlock>(entity)) EntityManager.AddComponent<Unlock>(entity);
 
             }
 
