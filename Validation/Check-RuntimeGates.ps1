@@ -4,7 +4,8 @@ param([Parameter(Mandatory=$true)][string]$Dll, [string]$Managed)
 #   version), not from the store package or Application.version;
 # - saves accept the same releases as every other gate, so both save entry
 #   points (paint hold, marking retention) must keep their per-save check that
-#   the native serializer still skips Disabled entities;
+#   the native serializer still skips Disabled entities and that Hidden is
+#   not a serializable component;
 # - the local install's Game, Entities and Core modules are a listed row.
 # Read-only.
 $ErrorActionPreference='Stop'
@@ -21,6 +22,9 @@ if(-not $read -or -not (Calls $read 'Version' 'get_shortVersion')){ $failures.Ad
 if($read -and (Calls $read 'Application' 'get_version')){ $failures.Add('ReadVersion must not use Application.version') }
 $profile=($m.GetType('MedianGrassReplacement.Systems.MarkingSerializationProfile').Methods | Where-Object Name -eq 'Matches')
 if(-not (Calls $profile 'ReviewedRuntime' 'Release')){ $failures.Add('MarkingSerializationProfile must accept reviewed releases through ReviewedRuntime.Release') }
+$query=$m.GetType('MedianGrassReplacement.Systems.MarkingSerializationQuery')
+$supports=$query.Methods | Where-Object Name -eq 'Supports'
+if(-not $supports -or -not (Calls $supports 'MarkingSerializationQuery' 'HiddenNotSaved')){ $failures.Add('MarkingSerializationQuery.Supports must check that Hidden is not serializable') }
 $save=$m.GetType('MedianGrassReplacement.Systems.GeneratedVisualSaveSystem')
 foreach($name in 'PlanPaintHold','BeginMarkingRetention'){
   $me=$save.Methods | Where-Object Name -eq $name
@@ -35,4 +39,4 @@ foreach($me in $runtime.Methods){ if($me.HasBody){ foreach($i in $me.Body.Instru
 foreach($id in $ids){ if(-not $strings.Contains($id)){ $failures.Add("local module $id is not a listed row") } }
 $m.Dispose()
 if($failures.Count){ $failures | ForEach-Object { "FAIL: $_" }; exit 1 }
-"PASS RuntimeGates: version from Game.Version.current; saves on the same releases with the per-save serializer check in both entry points; local install listed."
+"PASS RuntimeGates: version from Game.Version.current; saves on the same releases with the per-save serializer and Hidden checks in both entry points; local install listed."

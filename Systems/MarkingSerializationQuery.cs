@@ -80,6 +80,13 @@ namespace MedianGrassReplacement.Systems
             return true;
         }
 
+        // The hold leaves native markings that Curbside hides tagged Hidden
+        // while the file is written. Only components marked serializable are
+        // saved (ComponentSerializerLibrary), and Hidden is not.
+        internal static bool HiddenNotSaved()
+            => !typeof(Colossal.Serialization.Entities.ISerializable).IsAssignableFrom(typeof(Game.Tools.Hidden))
+            && !typeof(Colossal.Serialization.Entities.IEmptySerializable).IsAssignableFrom(typeof(Game.Tools.Hidden));
+
         // Save-start event only, before any exclusion or native GPU-frame wait.
         internal static bool Supports(World world)
         {
@@ -87,7 +94,8 @@ namespace MedianGrassReplacement.Systems
             {
                 var serializer = world?.GetExistingSystemManaged<Game.Serialization.SerializerSystem>();
                 return serializer != null && serializer.Enabled && QueryField != null && QueryField.FieldType == typeof(EntityQuery)
-                    && ExcludesDisabled(((EntityQuery)QueryField.GetValue(serializer)).GetEntityQueryDescs());
+                    && ExcludesDisabled(((EntityQuery)QueryField.GetValue(serializer)).GetEntityQueryDescs())
+                    && HiddenNotSaved();
             }
             catch (Exception) { return false; }
         }
