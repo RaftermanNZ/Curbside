@@ -104,7 +104,7 @@ namespace MedianGrassReplacement
 
         {
 
-            AppDomain.CurrentDomain.SetData("Curbside.Active.v1",true);Log.Info("Loading The Curbside Mod "+BuildIdentity.Label+".");Log.Info(Systems.ReviewedRuntime.Describe());Systems.ReviewedRuntime.StartSelfCheck();
+            AppDomain.CurrentDomain.SetData("Curbside.Active.v1",true);Log.Info("Loading The Curbside Mod "+BuildIdentity.Label+".");Log.Info(Systems.ReviewedRuntime.Describe());
 
             CurbsideReadPhase.Initialize(updateSystem.World);
             // Owner-rule preview visibility (both preview modes, all game builds:
