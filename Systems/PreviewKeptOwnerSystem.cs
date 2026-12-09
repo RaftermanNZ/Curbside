@@ -310,14 +310,18 @@ namespace MedianGrassReplacement.Systems
             }
         }
 
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
         // A loaded city reuses entity IDs.
         protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
-            lastJob.Complete();
-            CompleteReaders();
-            if (kept.IsCreated) kept.Clear();
-            if (keptSignals.IsCreated) keptSignals.Clear();
+            _recovery.Reset(this, () =>
+            {
+                lastJob.Complete();
+                CompleteReaders();
+                if (kept.IsCreated) kept.Clear();
+                if (keptSignals.IsCreated) keptSignals.Clear();
+            });
         }
 
         protected override void OnDestroy()

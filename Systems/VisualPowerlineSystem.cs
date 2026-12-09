@@ -265,7 +265,7 @@ namespace MedianGrassReplacement.Systems
 
         }
 
-        protected override void OnGamePreload(Purpose purpose,GameMode mode) { _cityStart.Reset();base.OnGamePreload(purpose,mode);_active=false;Clear();RestorePoleDefinitions();}
+        protected override void OnGamePreload(Purpose purpose,GameMode mode) { base.OnGamePreload(purpose,mode); _cityStart.Reset(this, () => { _active=false;Clear();RestorePoleDefinitions(); }); }
 
         // Load stagger: powerlines start after signals, not in the first frame
         // that runs every other Curbside system's initial pass.
@@ -926,7 +926,7 @@ namespace MedianGrassReplacement.Systems
 
             }
 
-            catch(Exception error) {Clear();Enabled=false;_cityStart.Stopped();Status="Powerlines stopped: "+error.GetType().Name;Mod.Log.Error("Visual powerlines stopped and owned visuals cleared: "+error);}
+            catch(Exception error) {_cityStart.Fail(this,error,"Visual powerlines stopped and owned visuals cleared.",Clear);Status="Powerlines stopped: "+error.GetType().Name;}
 
         }
 

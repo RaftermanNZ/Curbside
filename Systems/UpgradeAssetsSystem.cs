@@ -37,71 +37,77 @@ namespace MedianGrassReplacement.Systems
         private static bool IsLocked(EntityManager manager, Entity entity)
             => manager.Exists(entity) && manager.HasComponent<Locked>(entity) && manager.IsComponentEnabled<Locked>(entity);
 
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
+        protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, Game.GameMode mode) { base.OnGamePreload(purpose, mode); _recovery.Reset(this, null); }
         protected override void OnUpdate()
         {
-            if (!_created)
+            try
             {
-                NetPrefab found = null; Entity foundEntity = Entity.Null;
-                using (var items = _sources.ToEntityArray(Allocator.Temp)) foreach (var entity in items)
-                    {
-                        if (!_prefabs.TryGetPrefab<NetPrefab>(entity, out var candidate) || candidate == null || candidate.name != "Crosswalk") continue;
-                        bool grouped = candidate.GetComponent<UIObject>()?.m_Group != null;
-                        if (found == null || grouped) { found = candidate; foundEntity = entity; }
-                        if (grouped) break;
-                    }
-                if (found == null)
+                if (!_created)
                 {
-                    if (!_missingLogged && UnityEngine.Time.frameCount >= _waitUntil)
-                    {
-                        _missingLogged = true;
-                        Mod.Log.Warn("Curbside tools unavailable: the game's Crosswalk road upgrade was not found. Another mod may have removed or replaced it.");
-                    }
-                    return;
-                }
-                var source = found; var original = source.GetComponent<UIObject>();
-                _group = original?.m_Group; _source = foundEntity; var icons = new[] { "HideArrows.svg", "HideSpeed.svg", "HideBoth.svg", "HideNodeLines.svg", "FarSideLights.svg", "FarSideLights.svg", "FarSideLights.svg", "FarSideLights.svg", "CurbsideDecals.svg", "VisualPowerlines.svg", "NoParking.svg", "TwoWayStop.svg", "OneWayStop.svg", "HideCenterline.svg", "TwoWayYield.svg", "OneWayYield.svg", "SingleYellow.svg", "DoubleYellow.svg", "CenterSingleWhite.svg", "CenterDoubleWhite.svg", "CenterSingle.svg", "CenterDouble.svg", "StreetLights.svg", "HideAllLines.svg", "HideLaneLines.svg", "HideEdgeLines.svg", "ResetLines.svg", "ResetParking.svg", "ResetSection.svg", "InspectRoad.svg", "JunctionEdges.svg", "HideNativeLines.svg", "LaneDividers.svg", "LaneDividers.svg", "LaneDividers.svg", "SectionEdges.svg", "YellowEdges.svg", "DoubleWhiteEdges.svg", "DoubleYellowEdges.svg", "ParkingTs.svg", "ParkingNotched.svg", "ParkingHatch.svg", "YellowDashStandard.svg", "YellowDashShort.svg", "YellowDashLong.svg","HideAllLines.svg","ParkingHatchYellow.svg","PassingWhite.svg","PassingYellow.svg", "FarSideLights.svg", "FarSideLights.svg", "LaneDividers.svg" };
-                int priority = original != null ? original.m_Priority : 0;
-                for (int i = 0; i < Names.Length; i++) { var asset = source.Clone(Names[i]); var ui = asset.GetComponent<UIObject>() ?? asset.AddComponent<UIObject>(); ui.m_Group = null; ui.m_Priority = priority + 20 + i; ui.m_Icon = "coui://mgr-icons/" + icons[i]; _assets[i] = asset; _prefabs.AddPrefab(asset); }
-                _created = true;
-            }
-
-            if (!_registered)
-            {
-                bool hasGroup = _group != null && _prefabs.TryGetEntity(_group, out var groupEntity) && EntityManager.HasBuffer<UIGroupElement>(groupEntity);
-                Entity group = hasGroup && _prefabs.TryGetEntity(_group, out var g) ? g : Entity.Null;
-                for (int i = 0; i < Names.Length; i++)
-                    if (!_prefabs.TryGetEntity(_assets[i], out var entity) || !EntityManager.HasComponent<UIObjectData>(entity))
+                    NetPrefab found = null; Entity foundEntity = Entity.Null;
+                    using (var items = _sources.ToEntityArray(Allocator.Temp)) foreach (var entity in items)
+                        {
+                            if (!_prefabs.TryGetPrefab<NetPrefab>(entity, out var candidate) || candidate == null || candidate.name != "Crosswalk") continue;
+                            bool grouped = candidate.GetComponent<UIObject>()?.m_Group != null;
+                            if (found == null || grouped) { found = candidate; foundEntity = entity; }
+                            if (grouped) break;
+                        }
+                    if (found == null)
                     {
                         if (!_missingLogged && UnityEngine.Time.frameCount >= _waitUntil)
                         {
                             _missingLogged = true;
-                            Mod.Log.Warn("Curbside tools are still waiting for the game to initialize " + Names[i] + "; they stay unavailable until it does.");
+                            Mod.Log.Warn("Curbside tools unavailable: the game's Crosswalk road upgrade was not found. Another mod may have removed or replaced it.");
                         }
                         return;
                     }
-                for (int i = 0; i < Names.Length; i++)
-                {
-                    _prefabs.TryGetEntity(_assets[i], out var entity);
-                    if (group != Entity.Null) { var elements=EntityManager.GetBuffer<UIGroupElement>(group);for(int index=elements.Length-1;index>=0;index--)if(elements[index].m_Prefab==entity)elements.RemoveAt(index); }
-                    var data = EntityManager.GetComponentData<UIObjectData>(entity); data.m_Group = Entity.Null; EntityManager.SetComponentData(entity, data);
+                    var source = found; var original = source.GetComponent<UIObject>();
+                    _group = original?.m_Group; _source = foundEntity; var icons = new[] { "HideArrows.svg", "HideSpeed.svg", "HideBoth.svg", "HideNodeLines.svg", "FarSideLights.svg", "FarSideLights.svg", "FarSideLights.svg", "FarSideLights.svg", "CurbsideDecals.svg", "VisualPowerlines.svg", "NoParking.svg", "TwoWayStop.svg", "OneWayStop.svg", "HideCenterline.svg", "TwoWayYield.svg", "OneWayYield.svg", "SingleYellow.svg", "DoubleYellow.svg", "CenterSingleWhite.svg", "CenterDoubleWhite.svg", "CenterSingle.svg", "CenterDouble.svg", "StreetLights.svg", "HideAllLines.svg", "HideLaneLines.svg", "HideEdgeLines.svg", "ResetLines.svg", "ResetParking.svg", "ResetSection.svg", "InspectRoad.svg", "JunctionEdges.svg", "HideNativeLines.svg", "LaneDividers.svg", "LaneDividers.svg", "LaneDividers.svg", "SectionEdges.svg", "YellowEdges.svg", "DoubleWhiteEdges.svg", "DoubleYellowEdges.svg", "ParkingTs.svg", "ParkingNotched.svg", "ParkingHatch.svg", "YellowDashStandard.svg", "YellowDashShort.svg", "YellowDashLong.svg","HideAllLines.svg","ParkingHatchYellow.svg","PassingWhite.svg","PassingYellow.svg", "FarSideLights.svg", "FarSideLights.svg", "LaneDividers.svg" };
+                    int priority = original != null ? original.m_Priority : 0;
+                    for (int i = 0; i < Names.Length; i++) { var asset = source.Clone(Names[i]); var ui = asset.GetComponent<UIObject>() ?? asset.AddComponent<UIObject>(); ui.m_Group = null; ui.m_Priority = priority + 20 + i; ui.m_Icon = "coui://mgr-icons/" + icons[i]; _assets[i] = asset; _prefabs.AddPrefab(asset); }
+                    _created = true;
                 }
-                _registered = true;
-                _lastLocked = IsLocked(EntityManager, _source);
-                ApplyLock(_lastLocked);
-                Mod.Log.Info("Curbside tools registered: " + Names.Length + " from the game's Crosswalk road upgrade (toolbar group=" + (_group != null ? _group.name : "none") + ", locked=" + _lastLocked + ").");
-                _nextLockCheck = UnityEngine.Time.frameCount + 60;
-                return;
-            }
 
-            // Follow the Crosswalk lock for the rest of the session, so tools unlock
-            // with the milestone instead of on the next load.
-            if (UnityEngine.Time.frameCount < _nextLockCheck) return;
-            _nextLockCheck = UnityEngine.Time.frameCount + 60;
-            bool locked = IsLocked(EntityManager, _source);
-            if (locked == _lastLocked) return;
-            _lastLocked = locked;
-            ApplyLock(locked);
-            Mod.Log.Info("Curbside tools " + (locked ? "locked" : "unlocked") + " with the game's Crosswalk road upgrade.");
+                if (!_registered)
+                {
+                    bool hasGroup = _group != null && _prefabs.TryGetEntity(_group, out var groupEntity) && EntityManager.HasBuffer<UIGroupElement>(groupEntity);
+                    Entity group = hasGroup && _prefabs.TryGetEntity(_group, out var g) ? g : Entity.Null;
+                    for (int i = 0; i < Names.Length; i++)
+                        if (!_prefabs.TryGetEntity(_assets[i], out var entity) || !EntityManager.HasComponent<UIObjectData>(entity))
+                        {
+                            if (!_missingLogged && UnityEngine.Time.frameCount >= _waitUntil)
+                            {
+                                _missingLogged = true;
+                                Mod.Log.Warn("Curbside tools are still waiting for the game to initialize " + Names[i] + "; they stay unavailable until it does.");
+                            }
+                            return;
+                        }
+                    for (int i = 0; i < Names.Length; i++)
+                    {
+                        _prefabs.TryGetEntity(_assets[i], out var entity);
+                        if (group != Entity.Null) { var elements=EntityManager.GetBuffer<UIGroupElement>(group);for(int index=elements.Length-1;index>=0;index--)if(elements[index].m_Prefab==entity)elements.RemoveAt(index); }
+                        var data = EntityManager.GetComponentData<UIObjectData>(entity); data.m_Group = Entity.Null; EntityManager.SetComponentData(entity, data);
+                    }
+                    _registered = true;
+                    _lastLocked = IsLocked(EntityManager, _source);
+                    ApplyLock(_lastLocked);
+                    Mod.Log.Info("Curbside tools registered: " + Names.Length + " from the game's Crosswalk road upgrade (toolbar group=" + (_group != null ? _group.name : "none") + ", locked=" + _lastLocked + ").");
+                    _nextLockCheck = UnityEngine.Time.frameCount + 60;
+                    return;
+                }
+
+                // Follow the Crosswalk lock for the rest of the session, so tools unlock
+                // with the milestone instead of on the next load.
+                if (UnityEngine.Time.frameCount < _nextLockCheck) return;
+                _nextLockCheck = UnityEngine.Time.frameCount + 60;
+                bool locked = IsLocked(EntityManager, _source);
+                if (locked == _lastLocked) return;
+                _lastLocked = locked;
+                ApplyLock(locked);
+                Mod.Log.Info("Curbside tools " + (locked ? "locked" : "unlocked") + " with the game's Crosswalk road upgrade.");
+            }
+            catch (System.Exception error) { _recovery.Fail(this, error, "Curbside tool registration stopped."); }
         }
 
         private void ApplyLock(bool locked)

@@ -143,8 +143,9 @@ namespace MedianGrassReplacement.Systems
         }
 
         public void PreSerialize(Context context) { RestoreAll(); }
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
-        { RestoreAll(); base.OnGamePreload(purpose, mode); }
+        { _recovery.Reset(this, () => { RestoreAll(); }); base.OnGamePreload(purpose, mode); }
         protected override void OnDestroy() { RestoreAll(); base.OnDestroy(); }
     }
 

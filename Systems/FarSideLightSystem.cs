@@ -531,7 +531,7 @@ namespace MedianGrassReplacement.Systems
             InitializeNativeSignalEvents();
         }
 
-        protected override void OnGamePreload(Purpose purpose, GameMode mode) { _cityStart.Reset(); base.OnGamePreload(purpose, mode); _active = false; junctionFootprints.Clear(); sidewalkFootprints.Clear(); ForgetSaveHold(); Restore(); }
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _cityStart.Reset(this, () => { _active = false; junctionFootprints.Clear(); sidewalkFootprints.Clear(); ForgetSaveHold(); Restore(); }); }
 
         // Load stagger: the first frame after a load also runs every other
         // Curbside system's initial pass. Signals start a few frames later.

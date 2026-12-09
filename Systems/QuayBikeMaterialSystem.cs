@@ -148,8 +148,9 @@ namespace MedianGrassReplacement.Systems
             Status=status;
         }
         internal void Restore(){Reconcile(true);pending=true;groups=batches=-1;}
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
         protected override void OnGamePreload(Purpose purpose,GameMode mode)
-        {Restore();active=false;failed=false;base.OnGamePreload(purpose,mode);}
+        { _recovery.Reset(this, () => { Restore();active=false;failed=false; }); base.OnGamePreload(purpose,mode); }
         protected override void OnDestroy()
         {
             try{Restore();}catch(Exception e){Mod.Log.Warn("Quay material cleanup retained owned materials because native deregistration could not be confirmed: "+e.Message);}

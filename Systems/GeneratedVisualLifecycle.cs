@@ -255,7 +255,8 @@ namespace MedianGrassReplacement.Systems
         }
         internal void EndSaveWindow(){earlyRetired.Clear();ClearEarlyCompletion();EndMarkingRetention();EndPaintHold();}
         internal bool RetiredEarly(Entity entity)=>earlyRetired.Contains(entity);
-        protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose,GameMode mode){ForgetPaintHold();earlyRetired.Clear();ClearEarlyCompletion();EndMarkingRetention();base.OnGamePreload(purpose,mode);}
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
+        protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose,GameMode mode){ _recovery.Reset(this, () => { ForgetPaintHold();earlyRetired.Clear();ClearEarlyCompletion();EndMarkingRetention(); }); base.OnGamePreload(purpose,mode); }
         internal void AuditRetirement()
         {
             var renderer=World.GetExistingSystemManaged<Game.Rendering.PreCullingSystem>();

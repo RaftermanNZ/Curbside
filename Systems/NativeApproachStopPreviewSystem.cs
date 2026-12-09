@@ -312,13 +312,17 @@ namespace MedianGrassReplacement.Systems
 
         public void PreSerialize(Context context) => Restore();
 
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
         // A loaded city reuses entity IDs. The previous world's Temp lanes are
         // gone, so drop the claims without touching any entity.
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
-            lendJob.Complete(); restoreJob.Complete(); pending = false;
-            if (claims.IsCreated) claims.Clear();
+            _recovery.Reset(this, () =>
+            {
+                lendJob.Complete(); restoreJob.Complete(); pending = false;
+                if (claims.IsCreated) claims.Clear();
+            });
         }
         protected override void OnDestroy()
         {

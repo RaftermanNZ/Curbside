@@ -153,8 +153,9 @@ namespace MedianGrassReplacement.Systems
             ReleaseAndReset(); includeActive = Enabled;
         }
 
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
-        { reportedBatch = false; ResetOperation(); base.OnGamePreload(purpose, mode); }
+        { _recovery.Reset(this, () => { reportedBatch = false; ResetOperation(); }); base.OnGamePreload(purpose, mode); }
         protected override void OnDestroy()
         {
             if (tools != null) tools.EventToolChanged -= ToolChanged;

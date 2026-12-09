@@ -307,52 +307,60 @@ namespace MedianGrassReplacement.Systems
             return true;
         }
 
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
-            _open = false;
-            SetActive(-1);
-            _nextInspect = 0f;
-            SetFeatures("Choose Inspect road and hover a section.");
-            System.Array.Clear(_catalogStates, 0, _catalogStates.Length);
-            _catalogCount = 0;
-            _catalog.Update();
+            _recovery.Reset(this, () =>
+            {
+                _open = false;
+                SetActive(-1);
+                _nextInspect = 0f;
+                SetFeatures("Choose Inspect road and hover a section.");
+                System.Array.Clear(_catalogStates, 0, _catalogStates.Length);
+                _catalogCount = 0;
+                _catalog.Update();
+            });
         }
         private string _wearStatusSource,_wearStatusText;
         private bool _wearStatusBoth;
         protected override void OnUpdate()
         {
-            base.OnUpdate();
-            if(_translationRevision != Localization.LocalizationService.Revision) { _translationRevision = Localization.LocalizationService.Revision; _translations.Update(); }
-            if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true && TryLeave()) return;
-            if(!_open)return;
-            var current = _tools.activeTool?.GetPrefab()?.name;
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            if (RoadFeatureInspector.AvailableInBuild && current == RoadFeatureInspector.AssetName && !Mod.Saving && !UpgradeInputPolicy.PointerBlocked && now >= _nextInspect)
+            try
             {
-                _nextInspect = now + .25f;
-                var ray = World.GetOrCreateSystemManaged<ToolRaycastSystem>();
-                if (ray.GetRaycastResult(out var hit) && SectionUpgradeTargeting.TryMarking(EntityManager,
-                    hit.m_Hit.m_HitEntity, hit.m_Owner, hit.m_Hit.m_HitPosition, out var road))
-                    SetFeatures(RoadFeatureInspector.Describe(EntityManager, road));
-                else SetFeatures("No road highlighted. Choose Inspect road and hover a section.");
-            }
-            else if (RoadFeatureInspector.AvailableInBuild && current != RoadFeatureInspector.AssetName) SetFeatures("Choose Inspect road and hover a section.");
-            int selected = -1;
-            for(int i=0;i<Entries.Length;i++)if(Entries[i].Asset==current){selected=i;break;}
-            if(current=="Crosswalk") {var crossing=World.GetOrCreateSystemManaged<CrosswalkUpgradeSystem>();if(crossing.NativeLineMode)selected=0;else if(crossing.NativeInvisibleMode)selected=1;SetStatus(crossing.CrossingStatus);}
-            if(current==RoadSideUpgrades.DecalAsset)
-            {
-                if(_wearStatusText==null||_wearStatusSource!=CurbDecalSystem.Status||_wearStatusBoth!=Mod.Settings.DecalsBothSides)
+                base.OnUpdate();
+                if(_translationRevision != Localization.LocalizationService.Revision) { _translationRevision = Localization.LocalizationService.Revision; _translations.Update(); }
+                if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true && TryLeave()) return;
+                if(!_open)return;
+                var current = _tools.activeTool?.GetPrefab()?.name;
+                float now = UnityEngine.Time.realtimeSinceStartup;
+                if (RoadFeatureInspector.AvailableInBuild && current == RoadFeatureInspector.AssetName && !Mod.Saving && !UpgradeInputPolicy.PointerBlocked && now >= _nextInspect)
                 {
-                    _wearStatusSource=CurbDecalSystem.Status;_wearStatusBoth=Mod.Settings.DecalsBothSides;
-                    _wearStatusText=(_wearStatusBoth?"Both roadsides. ":"Highlighted roadside. ")+_wearStatusSource;
+                    _nextInspect = now + .25f;
+                    var ray = World.GetOrCreateSystemManaged<ToolRaycastSystem>();
+                    if (ray.GetRaycastResult(out var hit) && SectionUpgradeTargeting.TryMarking(EntityManager,
+                        hit.m_Hit.m_HitEntity, hit.m_Owner, hit.m_Hit.m_HitPosition, out var road))
+                        SetFeatures(RoadFeatureInspector.Describe(EntityManager, road));
+                    else SetFeatures("No road highlighted. Choose Inspect road and hover a section.");
                 }
-                SetStatus(_wearStatusText);
+                else if (RoadFeatureInspector.AvailableInBuild && current != RoadFeatureInspector.AssetName) SetFeatures("Choose Inspect road and hover a section.");
+                int selected = -1;
+                for(int i=0;i<Entries.Length;i++)if(Entries[i].Asset==current){selected=i;break;}
+                if(current=="Crosswalk") {var crossing=World.GetOrCreateSystemManaged<CrosswalkUpgradeSystem>();if(crossing.NativeLineMode)selected=0;else if(crossing.NativeInvisibleMode)selected=1;SetStatus(crossing.CrossingStatus);}
+                if(current==RoadSideUpgrades.DecalAsset)
+                {
+                    if(_wearStatusText==null||_wearStatusSource!=CurbDecalSystem.Status||_wearStatusBoth!=Mod.Settings.DecalsBothSides)
+                    {
+                        _wearStatusSource=CurbDecalSystem.Status;_wearStatusBoth=Mod.Settings.DecalsBothSides;
+                        _wearStatusText=(_wearStatusBoth?"Both roadsides. ":"Highlighted roadside. ")+_wearStatusSource;
+                    }
+                    SetStatus(_wearStatusText);
+                }
+                else if(current==UpgradeFeedback.Asset&&UpgradeFeedback.Text!=null)SetStatus(UpgradeFeedback.Text);
+                SetActive(selected);
+                if (now >= _nextRefresh) { _nextRefresh = now + 2f; RefreshCatalog(); }
             }
-            else if(current==UpgradeFeedback.Asset&&UpgradeFeedback.Text!=null)SetStatus(UpgradeFeedback.Text);
-            SetActive(selected);
-            if (now >= _nextRefresh) { _nextRefresh = now + 2f; RefreshCatalog(); }
+            catch (System.Exception error) { _recovery.Fail(this, error, "Curbside panel updates stopped."); }
         }
     }
 }

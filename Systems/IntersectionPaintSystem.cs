@@ -256,7 +256,7 @@ namespace MedianGrassReplacement.Systems
 
         }
 
-        protected override void OnGamePreload(Purpose purpose, GameMode mode) { _cityStart.Reset(); base.OnGamePreload(purpose, mode); savedCrossings.Clear(); _externalPaint.Clear(); _active = false; Restore(); }
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _cityStart.Reset(this, () => { savedCrossings.Clear(); _externalPaint.Clear(); _active = false; Restore(); }); }
 
         private readonly CityLoadStart _cityStart = new CityLoadStart();
         protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
@@ -1076,7 +1076,7 @@ namespace MedianGrassReplacement.Systems
 
             }
 
-            catch (Exception error) { Restore(); Enabled = false; _cityStart.Stopped(); Mod.Log.Error("Intersection paint stopped: " + error); }
+            catch (Exception error) { _cityStart.Fail(this, error, "Intersection paint stopped.", Restore); }
             finally { _preservedAnchors.Clear(); _preservedTraffic.Clear(); }
 
         }

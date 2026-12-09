@@ -12,16 +12,21 @@ namespace MedianGrassReplacement.Systems
     // their per-city pass at OnGameLoaded so the work happens behind the
     // loading screen instead of as a visible wave afterwards. The later
     // callback starts any system that did not see OnGameLoaded for this load.
-    internal sealed class CityLoadStart
+    //
+    // Error pauses and the next-load restart come from ErrorRecovery: call
+    // Reset(this, ...) from OnGamePreload and Fail(...) from error handlers.
+    internal sealed class CityLoadStart : ErrorRecovery
     {
         private bool _started, _stoppedWhileLoading;
 
-        // Call from OnGamePreload: a new load is starting.
-        internal void Reset() { _started = false; _stoppedWhileLoading = false; }
+        // A new load is starting.
+        protected override void BeforeReset() { _started = false; _stoppedWhileLoading = false; }
 
-        // From a system's error handler, after it has undone its own generated
-        // changes. Player choices live on roads and nodes and are not touched.
-        internal void Stopped() { if (Loading) _stoppedWhileLoading = true; }
+        // An error pause after this load's start, while the loading screen is
+        // still up, also earns the one fresh start at loading complete
+        // described below. A failed reset happens before the start and does
+        // not: that system stays paused until a later reset succeeds.
+        protected override void MarkStopped() { base.MarkStopped(); if (Loading && _started) _stoppedWhileLoading = true; }
 
         // From OnGameLoadingComplete. Starts a system that has not started for
         // this load. A system that stopped on an error while the loading screen
@@ -33,15 +38,17 @@ namespace MedianGrassReplacement.Systems
             if (Begin()) return true;
             if (!_stoppedWhileLoading) return false;
             _stoppedWhileLoading = false;
+            ClearStopped();
             Mod.Log.Warn(system.GetType().Name + ": stopped while the loading screen was up; starting again after load.");
             system.Enabled = true;
             return true;
         }
 
-        // True once per load, for whichever callback comes first.
+        // True once per load, for whichever callback comes first. A system
+        // paused by an error, including a failed reset, does not start.
         internal bool Begin()
         {
-            if (_started) return false;
+            if (_started || ErrorStopped) return false;
             _started = true;
             return true;
         }

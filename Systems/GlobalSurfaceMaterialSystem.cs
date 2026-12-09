@@ -466,7 +466,8 @@ namespace MedianGrassReplacement.Systems
             // Area reasons advance as pavement verification completes; log each once.
             if(unmatched!=null&&unmatched!=_lastUnmatched)Mod.Log.Warn(unmatched);_lastUnmatched=unmatched;
         }
-        protected override void OnGamePreload(Purpose purpose,GameMode mode){Restore(true);_vanilla.Clear();_active=false;_disabledRestored=false;_refresh=true;_discover=false;base.OnGamePreload(purpose,mode);}
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
+        protected override void OnGamePreload(Purpose purpose,GameMode mode){ _recovery.Reset(this, () => { Restore(true);_vanilla.Clear();_active=false;_disabledRestored=false;_refresh=true;_discover=false; }); base.OnGamePreload(purpose,mode); }
         protected override void OnGameLoadingComplete(Purpose purpose,GameMode mode){base.OnGameLoadingComplete(purpose,mode);_active=(mode&GameMode.GameOrEditor)!=GameMode.None;_refresh=true;}
         protected override void OnUpdate()
         {

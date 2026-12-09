@@ -289,69 +289,73 @@ namespace MedianGrassReplacement.Systems
 
         protected override void OnUpdate()
         {
-            // Native tools keep regenerating Temp copies while a save is in
-            // progress (an autosave while the cursor moves). With the paint
-            // hold this job only sets the render bit on Temp actors, which are
-            // never serialized, and no frame runs inside the Serialize update,
-            // so keep hiding them; otherwise hidden lines show until save end.
-            if (Mod.Saving && !GeneratedVisualSaveSystem.HoldsPaint(World)) return;
-            bool anyLanes = !lanes.IsEmptyIgnoreFilter, anyObjects = !objects.IsEmptyIgnoreFilter;
-            if (!anyLanes && !anyObjects) return;
-            // Parallel writers cannot grow; reserve for every candidate this pass.
-            lastJob.Complete();
-            int needed = hidden.Count() + (anyLanes ? lanes.CalculateEntityCountWithoutFiltering() : 0)
-                + (anyObjects ? objects.CalculateEntityCountWithoutFiltering() : 0);
-            if (hidden.Capacity < needed) hidden.Capacity = math.max(needed, hidden.Capacity * 2);
-            var temps = GetComponentLookup<Temp>(false);
-            var owners = GetComponentLookup<Owner>(true);
-            var prefabs = GetComponentLookup<PrefabRef>(true);
-            var deleted = GetComponentLookup<Deleted>(true);
-            var createdTags = GetComponentLookup<Created>(true);
-            var batchTags = GetComponentLookup<BatchesUpdated>(true);
-            var edges = GetComponentLookup<Edge>(true);
-            var handle = Dependency;
-            if (anyLanes)
+            try
             {
-                var actors = lanes.ToEntityListAsync(Allocator.TempJob, handle, out var listed);
-                handle = new LaneHideJob
+                // Native tools keep regenerating Temp copies while a save is in
+                // progress (an autosave while the cursor moves). With the paint
+                // hold this job only sets the render bit on Temp actors, which are
+                // never serialized, and no frame runs inside the Serialize update,
+                // so keep hiding them; otherwise hidden lines show until save end.
+                if (Mod.Saving && !GeneratedVisualSaveSystem.HoldsPaint(World)) return;
+                bool anyLanes = !lanes.IsEmptyIgnoreFilter, anyObjects = !objects.IsEmptyIgnoreFilter;
+                if (!anyLanes && !anyObjects) return;
+                // Parallel writers cannot grow; reserve for every candidate this pass.
+                lastJob.Complete();
+                int needed = hidden.Count() + (anyLanes ? lanes.CalculateEntityCountWithoutFiltering() : 0)
+                    + (anyObjects ? objects.CalculateEntityCountWithoutFiltering() : 0);
+                if (hidden.Capacity < needed) hidden.Capacity = math.max(needed, hidden.Capacity * 2);
+                var temps = GetComponentLookup<Temp>(false);
+                var owners = GetComponentLookup<Owner>(true);
+                var prefabs = GetComponentLookup<PrefabRef>(true);
+                var deleted = GetComponentLookup<Deleted>(true);
+                var createdTags = GetComponentLookup<Created>(true);
+                var batchTags = GetComponentLookup<BatchesUpdated>(true);
+                var edges = GetComponentLookup<Edge>(true);
+                var handle = Dependency;
+                if (anyLanes)
                 {
-                    Actors = actors, Temps = temps, Owners = owners, Prefabs = prefabs, Curves = GetComponentLookup<Curve>(true),
-                    Deleted = deleted, CreatedTags = createdTags, BatchTags = batchTags,
-                    Pedestrians = GetComponentLookup<PedestrianLane>(true), Cars = GetComponentLookup<CarLane>(true),
-                    Parking = GetComponentLookup<ParkingLane>(true), Tracks = GetComponentLookup<TrackLane>(true),
-                    Replaced = GetComponentLookup<MGRReplacedPaint>(true), JunctionHidden = GetComponentLookup<MGRHiddenJunctionLine>(true),
-                    SuppressedCrossings = GetComponentLookup<MGRSuppressedCrossing>(true), EdgeData = edges,
-                    SubLanes = GetBufferLookup<SubLane>(true),
-                    Hidden = hidden.AsParallelWriter(), Commands = barrier.CreateCommandBuffer().AsParallelWriter()
-                }.Schedule(actors, 32, listed);
-                actors.Dispose(handle);
-            }
-            if (anyObjects)
-            {
-                // Chained after the lane job: both write the Temp lookup.
-                var signalOwners = World.GetOrCreateSystemManaged<PreviewKeptOwnerSystem>().SignalOwners(out var copiesReady);
-                handle = JobHandle.CombineDependencies(handle, copiesReady);
-                var actors = objects.ToEntityListAsync(Allocator.TempJob, handle, out var listed);
-                handle = new ObjectHideJob
+                    var actors = lanes.ToEntityListAsync(Allocator.TempJob, handle, out var listed);
+                    handle = new LaneHideJob
+                    {
+                        Actors = actors, Temps = temps, Owners = owners, Prefabs = prefabs, Curves = GetComponentLookup<Curve>(true),
+                        Deleted = deleted, CreatedTags = createdTags, BatchTags = batchTags,
+                        Pedestrians = GetComponentLookup<PedestrianLane>(true), Cars = GetComponentLookup<CarLane>(true),
+                        Parking = GetComponentLookup<ParkingLane>(true), Tracks = GetComponentLookup<TrackLane>(true),
+                        Replaced = GetComponentLookup<MGRReplacedPaint>(true), JunctionHidden = GetComponentLookup<MGRHiddenJunctionLine>(true),
+                        SuppressedCrossings = GetComponentLookup<MGRSuppressedCrossing>(true), EdgeData = edges,
+                        SubLanes = GetBufferLookup<SubLane>(true),
+                        Hidden = hidden.AsParallelWriter(), Commands = barrier.CreateCommandBuffer().AsParallelWriter()
+                    }.Schedule(actors, 32, listed);
+                    actors.Dispose(handle);
+                }
+                if (anyObjects)
                 {
-                    Actors = actors, Temps = temps, Owners = owners, Prefabs = prefabs,
-                    Transforms = GetComponentLookup<ObjectTransform>(true), Deleted = deleted,
-                    CreatedTags = createdTags, BatchTags = batchTags,
-                    HiddenDecals = GetComponentLookup<RDCHiddenDecal>(true), HiddenLights = GetComponentLookup<MGRHiddenStreetLight>(true),
-                    SuppressedSignals = GetComponentLookup<MGRSuppressedSignal>(true),
-                    // Signal projection retired: both modes hide suppressed native signals.
-                    HideSignals = !NativeSignalProjectionPolicy.LegacyProjection || Mod.Settings != null && !Mod.Settings.CurbsidePreviews,
-                    EdgeData = edges, SubObjects = GetBufferLookup<SubObject>(true),
-                    SignalOwners = signalOwners,
-                    TrafficLights = GetComponentLookup<Game.Objects.TrafficLight>(true), StreetLights = GetComponentLookup<Game.Objects.StreetLight>(true),
-                    TrafficLightDefinitions = GetComponentLookup<TrafficLightData>(true), StreetLightDefinitions = GetComponentLookup<StreetLightData>(true),
-                    Hidden = hidden.AsParallelWriter(), Commands = barrier.CreateCommandBuffer().AsParallelWriter()
-                }.Schedule(actors, 32, listed);
-                actors.Dispose(handle);
+                    // Chained after the lane job: both write the Temp lookup.
+                    var signalOwners = World.GetOrCreateSystemManaged<PreviewKeptOwnerSystem>().SignalOwners(out var copiesReady);
+                    handle = JobHandle.CombineDependencies(handle, copiesReady);
+                    var actors = objects.ToEntityListAsync(Allocator.TempJob, handle, out var listed);
+                    handle = new ObjectHideJob
+                    {
+                        Actors = actors, Temps = temps, Owners = owners, Prefabs = prefabs,
+                        Transforms = GetComponentLookup<ObjectTransform>(true), Deleted = deleted,
+                        CreatedTags = createdTags, BatchTags = batchTags,
+                        HiddenDecals = GetComponentLookup<RDCHiddenDecal>(true), HiddenLights = GetComponentLookup<MGRHiddenStreetLight>(true),
+                        SuppressedSignals = GetComponentLookup<MGRSuppressedSignal>(true),
+                        // Signal projection retired: both modes hide suppressed native signals.
+                        HideSignals = !NativeSignalProjectionPolicy.LegacyProjection || Mod.Settings != null && !Mod.Settings.CurbsidePreviews,
+                        EdgeData = edges, SubObjects = GetBufferLookup<SubObject>(true),
+                        SignalOwners = signalOwners,
+                        TrafficLights = GetComponentLookup<Game.Objects.TrafficLight>(true), StreetLights = GetComponentLookup<Game.Objects.StreetLight>(true),
+                        TrafficLightDefinitions = GetComponentLookup<TrafficLightData>(true), StreetLightDefinitions = GetComponentLookup<StreetLightData>(true),
+                        Hidden = hidden.AsParallelWriter(), Commands = barrier.CreateCommandBuffer().AsParallelWriter()
+                    }.Schedule(actors, 32, listed);
+                    actors.Dispose(handle);
+                }
+                barrier.AddJobHandleForProducer(handle);
+                lastJob = handle;
+                Dependency = handle;
             }
-            barrier.AddJobHandleForProducer(handle);
-            lastJob = handle;
-            Dependency = handle;
+            catch (System.Exception error) { _recovery.Fail(this, error, "Preview owner hiding stopped; hidden previews are released by the boundary system."); }
         }
 
         internal void CompleteJobs() => lastJob.Complete();
@@ -399,13 +403,17 @@ namespace MedianGrassReplacement.Systems
             return EntityManager.HasComponent<Temp>(owner) && (EntityManager.GetComponentData<Temp>(owner).m_Flags & TempFlags.Hidden) != 0;
         }
 
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
         // A loaded city reuses entity IDs; nothing from the previous world may
         // be treated as one of this system's preview hides.
         protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
-            lastJob.Complete();
-            if (hidden.IsCreated) hidden.Clear();
+            _recovery.Reset(this, () =>
+            {
+                lastJob.Complete();
+                if (hidden.IsCreated) hidden.Clear();
+            });
         }
 
         protected override void OnDestroy()

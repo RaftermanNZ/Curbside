@@ -39,10 +39,16 @@ namespace MedianGrassReplacement.Systems
                 Interlocked.Exchange(ref pending, 1);
         }
 
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
+        protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, Game.GameMode mode) { base.OnGamePreload(purpose, mode); _recovery.Reset(this, null); }
         protected override void OnUpdate()
         {
-            if (Interlocked.Exchange(ref pending, 0) == 0) return;
-            RepairKnownCache(initial: false);
+            try
+            {
+                if (Interlocked.Exchange(ref pending, 0) == 0) return;
+                RepairKnownCache(initial: false);
+            }
+            catch (System.Exception error) { _recovery.Fail(this, error, "Signal texture cache repair stopped."); }
         }
 
         private void RepairKnownCache(bool initial)

@@ -113,7 +113,7 @@ namespace MedianGrassReplacement.Systems
 
 
 
-        protected override void OnGamePreload(Purpose purpose, GameMode mode) { _cityStart.Reset(); base.OnGamePreload(purpose, mode); _active = false; ForgetSaveHold(); RestoreAndDestroy(true); _queuedOwners.Clear();CurbsideChangePipeline.For(World).Clear(ChangeConsumer.Parking); }
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _cityStart.Reset(this, () => { _active = false; ForgetSaveHold(); RestoreAndDestroy(true); _queuedOwners.Clear();CurbsideChangePipeline.For(World).Clear(ChangeConsumer.Parking); }); }
 
         private readonly CityLoadStart _cityStart = new CityLoadStart();
         protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
@@ -303,11 +303,7 @@ namespace MedianGrassReplacement.Systems
 
             {
 
-                RestoreAndDestroy(true);
-
-                Enabled = false; _cityStart.Stopped();
-
-                Mod.Log.Error("Fixed parking stopped: " + error);
+                _cityStart.Fail(this, error, "Fixed parking stopped.", () => RestoreAndDestroy(true));
 
             }
 

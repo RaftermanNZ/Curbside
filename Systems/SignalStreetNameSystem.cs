@@ -251,7 +251,8 @@ namespace MedianGrassReplacement.Systems
             if(material!=null)Object.Destroy(material);material=null;font=null;next=0;materialChecked=false;
             coverage=null;glyphs.Clear();masks.Clear();epoch=0;atlasReadbacks=meshRebuilds=0;atlasWidth=atlasHeight=0;atlasVersion=0;
         }
-        protected override void OnGamePreload(Purpose purpose,GameMode mode){base.OnGamePreload(purpose,mode);Clear();failed=false;}
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
+        protected override void OnGamePreload(Purpose purpose,GameMode mode){ base.OnGamePreload(purpose,mode); _recovery.Reset(this, () => { Clear();failed=false; }); }
         protected override void OnDestroy(){Clear();base.OnDestroy();}
     }
 }

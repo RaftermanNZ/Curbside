@@ -94,7 +94,7 @@ namespace MedianGrassReplacement.Systems
 
         }
 
-        protected override void OnGamePreload(Purpose purpose, GameMode mode) { _cityStart.Reset(); base.OnGamePreload(purpose, mode); _active = false; Restore(); }
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _cityStart.Reset(this, () => { _active = false; Restore(); }); }
 
         private readonly CityLoadStart _cityStart = new CityLoadStart();
         protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
@@ -403,7 +403,7 @@ namespace MedianGrassReplacement.Systems
 
             }
 
-            catch (Exception error) { Restore(); Enabled = false; _cityStart.Stopped(); Mod.Log.Error("Decal visibility stopped and owned flags restored: " + error); }
+            catch (Exception error) { _cityStart.Fail(this, error, "Decal visibility stopped and owned flags restored.", Restore); }
 
         }
 

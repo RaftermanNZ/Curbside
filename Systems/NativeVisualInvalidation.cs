@@ -168,32 +168,38 @@ namespace MedianGrassReplacement.Systems
             RequireForUpdate(pending);
         }
 
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
+        protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, Game.GameMode mode) { base.OnGamePreload(purpose, mode); _recovery.Reset(this, null); }
         protected override void OnUpdate()
         {
-            NativeVisualInvalidation.CompleteReaders(World);
-            var emissiveSystem = World.GetOrCreateSystemManaged<ProceduralEmissiveSystem>();
-            emissiveSystem.GetHeapAllocator(out var info, out var removes, out var currentTime, out var jobs);
-            jobs.Complete();
-            using (var entities = pending.ToEntityArray(Unity.Collections.Allocator.Temp))
+            try
             {
-                foreach (var entity in entities)
+                NativeVisualInvalidation.CompleteReaders(World);
+                var emissiveSystem = World.GetOrCreateSystemManaged<ProceduralEmissiveSystem>();
+                emissiveSystem.GetHeapAllocator(out var info, out var removes, out var currentTime, out var jobs);
+                jobs.Complete();
+                using (var entities = pending.ToEntityArray(Unity.Collections.Allocator.Temp))
                 {
-                    if (!EntityManager.HasComponent<Deleted>(entity) && EntityManager.HasBuffer<Emissive>(entity) && EntityManager.HasBuffer<LightState>(entity))
+                    foreach (var entity in entities)
                     {
-                        var emissives = EntityManager.GetBuffer<Emissive>(entity);
-                        for (int i = 0; i < emissives.Length; i++)
+                        if (!EntityManager.HasComponent<Deleted>(entity) && EntityManager.HasBuffer<Emissive>(entity) && EntityManager.HasBuffer<LightState>(entity))
                         {
-                            var allocation = emissives[i].m_BufferAllocation;
-                            if (!allocation.Empty) removes.Enqueue(new ProceduralEmissiveSystem.AllocationRemove { m_Allocation = allocation, m_RemoveTime = currentTime });
+                            var emissives = EntityManager.GetBuffer<Emissive>(entity);
+                            for (int i = 0; i < emissives.Length; i++)
+                            {
+                                var allocation = emissives[i].m_BufferAllocation;
+                                if (!allocation.Empty) removes.Enqueue(new ProceduralEmissiveSystem.AllocationRemove { m_Allocation = allocation, m_RemoveTime = currentTime });
+                            }
+                            // Same removal protocol as InitializeLightsSystem.Remove.
+                            // Native initialization owns the replacement allocations.
+                            emissives.Clear();
+                            EntityManager.GetBuffer<LightState>(entity).Clear();
                         }
-                        // Same removal protocol as InitializeLightsSystem.Remove.
-                        // Native initialization owns the replacement allocations.
-                        emissives.Clear();
-                        EntityManager.GetBuffer<LightState>(entity).Clear();
+                        EntityManager.RemoveComponent<MGRLightReset>(entity);
                     }
-                    EntityManager.RemoveComponent<MGRLightReset>(entity);
                 }
             }
+            catch (System.Exception error) { _recovery.Fail(this, error, "Signal light reset stopped."); }
         }
     }
 }

@@ -518,6 +518,8 @@ namespace MedianGrassReplacement.Systems
  }
  public partial class SignalPrefabRegistrationSystem:Game.GameSystemBase
  {
-  protected override void OnUpdate(){World.GetOrCreateSystemManaged<SignalWireSystem>().RegisterPrefab();GardenCityLightPolicy.RegisterPending(World.GetOrCreateSystemManaged<PrefabSystem>());}
+  private readonly ErrorRecovery _recovery = new ErrorRecovery();
+  protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, Game.GameMode mode) { base.OnGamePreload(purpose, mode); _recovery.Reset(this, null); }
+  protected override void OnUpdate(){ try {World.GetOrCreateSystemManaged<SignalWireSystem>().RegisterPrefab();GardenCityLightPolicy.RegisterPending(World.GetOrCreateSystemManaged<PrefabSystem>());} catch (System.Exception error) { _recovery.Fail(this, error, "Signal prefab registration stopped."); } }
  }
 }

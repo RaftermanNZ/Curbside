@@ -560,7 +560,7 @@ namespace MedianGrassReplacement.Systems
 
         public void PreSerialize(Colossal.Serialization.Entities.Context context) { PrepareRetainedMarkingsForSerialization(); }
 
-        protected override void OnGamePreload(Purpose purpose, GameMode mode) { _cityStart.Reset(); base.OnGamePreload(purpose, mode); CurbsideChangePipeline.Reset(World); _active = false; _diagnosticPaintTarget=Entity.Null; _nodeDividerExternal.Clear(); _externalPaint.Clear(); ClearOwned(); _catalogRequested=true; _definitionCount=-1; }
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _cityStart.Reset(this, () => { CurbsideChangePipeline.Reset(World); _active = false; _diagnosticPaintTarget=Entity.Null; _nodeDividerExternal.Clear(); _externalPaint.Clear(); ClearOwned(); _catalogRequested=true; _definitionCount=-1; }); }
 
         private readonly CityLoadStart _cityStart = new CityLoadStart();
         protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
@@ -598,11 +598,7 @@ namespace MedianGrassReplacement.Systems
 
             {
 
-                try { ClearOwned(); } catch (Exception cleanup) { Mod.Log.Warn("Curb-line cleanup: " + cleanup.Message); }
-
-                Enabled = false; _cityStart.Stopped();
-
-                Mod.Log.Error("Runtime curb-line emission paused: " + error);
+                _cityStart.Fail(this, error, "Runtime curb-line emission paused.", ClearOwned);
 
             }
 

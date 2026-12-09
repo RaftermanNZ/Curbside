@@ -384,7 +384,8 @@ namespace MedianGrassReplacement.Systems
         }
 
         public void PreSerialize(Context context) { Restore(); }
-        protected override void OnGamePreload(Purpose purpose, GameMode mode) { Restore(); base.OnGamePreload(purpose, mode); }
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { _recovery.Reset(this, () => { Restore(); }); base.OnGamePreload(purpose, mode); }
         protected override void OnDestroy() { Restore(); if (activeSystem == this) activeSystem = null; base.OnDestroy(); }
     }
 
@@ -440,10 +441,9 @@ namespace MedianGrassReplacement.Systems
                 Any = new[] { ComponentType.ReadOnly<Game.Objects.SubObjectsUpdated>(), ComponentType.ReadOnly<Game.Buildings.RentersUpdated>() } });
         }
 
+        private readonly ErrorRecovery _recovery = new ErrorRecovery();
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
-        {
-            scope.ResetHistory(); scope.Clear(); base.OnGamePreload(purpose, mode);
-        }
+        { _recovery.Reset(this, () => { scope.ResetHistory(); scope.Clear(); }); base.OnGamePreload(purpose, mode); }
 
         protected override void OnUpdate()
         { // Native-preview-only isolation test.

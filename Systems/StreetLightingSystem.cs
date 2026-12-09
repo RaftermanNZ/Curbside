@@ -166,7 +166,7 @@ namespace MedianGrassReplacement.Systems
             owned.Clear();modeCache.Clear();priorOff.Clear();nodeWork.Clear();ownedNodes.Clear();initial=true;
         }
         public void PreSerialize(Context context)=>Restore();
-        protected override void OnGamePreload(Purpose p,GameMode mode){ _cityStart.Reset();base.OnGamePreload(p,mode);Restore();requested.Clear();requestedNodes.Clear();}
+        protected override void OnGamePreload(Purpose p,GameMode mode){ base.OnGamePreload(p,mode); _cityStart.Reset(this, () => { Restore();requested.Clear();requestedNodes.Clear(); }); }
         private readonly CityLoadStart _cityStart = new CityLoadStart();
         protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
         protected override void OnGameLoadingComplete(Purpose p, GameMode mode) { base.OnGameLoadingComplete(p, mode); if (_cityStart.AtLoadingComplete(this)) StartCity(p, mode); }
@@ -201,7 +201,7 @@ namespace MedianGrassReplacement.Systems
                 }
                 ownedNodes.Clear();foreach(var owner in owned.Values)if(EntityManager.HasComponent<Node>(owner))ownedNodes.Add(owner);
             }
-            catch(System.Exception error){Restore();Enabled=false;_cityStart.Stopped();Mod.Log.Error("Street lighting stopped and restored its owned changes: "+error);}
+            catch(System.Exception error){_cityStart.Fail(this,error,"Street lighting stopped and restored its owned changes.",Restore);}
         }
     }
 }
