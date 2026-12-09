@@ -161,7 +161,7 @@ namespace MedianGrassReplacement.Systems
 
         private readonly CityLoadStart _cityStart = new CityLoadStart();
         protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
-        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.AtLoadingComplete(this)) StartCity(purpose, mode); }
         private void StartCity(Purpose purpose, GameMode mode)
         {
             Restore(); RequestedNodes.Clear();CurbsideChangePipeline.For(World).Clear(ChangeConsumer.Junction);
@@ -566,7 +566,7 @@ namespace MedianGrassReplacement.Systems
 
             }
 
-            catch (Exception error) { Restore(); Enabled = false; Mod.Log.Error("Junction cleanup paused: " + error); }
+            catch (Exception error) { Restore(); Enabled = false; _cityStart.Stopped(); Mod.Log.Error("Junction cleanup paused: " + error); }
 
             finally
             {

@@ -260,7 +260,7 @@ namespace MedianGrassReplacement.Systems
 
         private readonly CityLoadStart _cityStart = new CityLoadStart();
         protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
-        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.AtLoadingComplete(this)) StartCity(purpose, mode); }
         private void StartCity(Purpose purpose, GameMode mode)
         {
             savedCrossings.Clear(); Restore();
@@ -1076,7 +1076,7 @@ namespace MedianGrassReplacement.Systems
 
             }
 
-            catch (Exception error) { Restore(); Enabled = false; Mod.Log.Error("Intersection paint stopped: " + error); }
+            catch (Exception error) { Restore(); Enabled = false; _cityStart.Stopped(); Mod.Log.Error("Intersection paint stopped: " + error); }
             finally { _preservedAnchors.Clear(); _preservedTraffic.Clear(); }
 
         }

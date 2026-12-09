@@ -272,7 +272,7 @@ namespace MedianGrassReplacement.Systems
         private int _loadDelayUntil;
         private readonly CityLoadStart _cityStart = new CityLoadStart();
         protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
-        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.AtLoadingComplete(this)) StartCity(purpose, mode); }
         private void StartCity(Purpose purpose, GameMode mode){_loadDelayUntil=UnityEngine.Time.frameCount+8;Clear();_wire=Entity.Null;_pole=Entity.Null;_assetsUnavailable=false;_active=(mode&GameMode.GameOrEditor)!=GameMode.None;}
 
         protected override void OnDestroy() {DisposeResources();base.OnDestroy();}
@@ -926,7 +926,7 @@ namespace MedianGrassReplacement.Systems
 
             }
 
-            catch(Exception error) {Clear();Enabled=false;Status="Powerlines stopped: "+error.GetType().Name;Mod.Log.Error("Visual powerlines stopped and owned visuals cleared: "+error);}
+            catch(Exception error) {Clear();Enabled=false;_cityStart.Stopped();Status="Powerlines stopped: "+error.GetType().Name;Mod.Log.Error("Visual powerlines stopped and owned visuals cleared: "+error);}
 
         }
 

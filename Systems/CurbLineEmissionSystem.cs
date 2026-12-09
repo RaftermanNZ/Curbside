@@ -564,7 +564,7 @@ namespace MedianGrassReplacement.Systems
 
         private readonly CityLoadStart _cityStart = new CityLoadStart();
         protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
-        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.AtLoadingComplete(this)) StartCity(purpose, mode); }
         private void StartCity(Purpose purpose, GameMode mode)
         {
             ClearOwned();
@@ -600,7 +600,7 @@ namespace MedianGrassReplacement.Systems
 
                 try { ClearOwned(); } catch (Exception cleanup) { Mod.Log.Warn("Curb-line cleanup: " + cleanup.Message); }
 
-                Enabled = false;
+                Enabled = false; _cityStart.Stopped();
 
                 Mod.Log.Error("Runtime curb-line emission paused: " + error);
 

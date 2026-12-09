@@ -14,10 +14,29 @@ namespace MedianGrassReplacement.Systems
     // callback starts any system that did not see OnGameLoaded for this load.
     internal sealed class CityLoadStart
     {
-        private bool _started;
+        private bool _started, _stoppedWhileLoading;
 
         // Call from OnGamePreload: a new load is starting.
-        internal void Reset() { _started = false; }
+        internal void Reset() { _started = false; _stoppedWhileLoading = false; }
+
+        // From a system's error handler, after it has undone its own generated
+        // changes. Player choices live on roads and nodes and are not touched.
+        internal void Stopped() { if (Loading) _stoppedWhileLoading = true; }
+
+        // From OnGameLoadingComplete. Starts a system that has not started for
+        // this load. A system that stopped on an error while the loading screen
+        // was up gets one fresh start here, the point it used before the early
+        // start existed, so the early start never leaves lines missing where
+        // the old start point would have drawn them.
+        internal bool AtLoadingComplete(Unity.Entities.ComponentSystemBase system)
+        {
+            if (Begin()) return true;
+            if (!_stoppedWhileLoading) return false;
+            _stoppedWhileLoading = false;
+            Mod.Log.Warn(system.GetType().Name + ": stopped while the loading screen was up; starting again after load.");
+            system.Enabled = true;
+            return true;
+        }
 
         // True once per load, for whichever callback comes first.
         internal bool Begin()

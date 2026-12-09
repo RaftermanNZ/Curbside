@@ -43,7 +43,7 @@ namespace MedianGrassReplacement.Systems
         protected override void OnGamePreload(Purpose purpose,GameMode mode){ _cityStart.Reset();base.OnGamePreload(purpose,mode);_original.Clear();_applied.Clear();_queued.Clear();_initial=true;}
         private readonly CityLoadStart _cityStart = new CityLoadStart();
         protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
-        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.AtLoadingComplete(this)) StartCity(purpose, mode); }
         private void StartCity(Purpose purpose, GameMode mode){_initial=true;}
         internal static float3 Away(EntityManager em,Entity road,Entity node)
         {

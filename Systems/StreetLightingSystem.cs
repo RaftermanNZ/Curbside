@@ -169,7 +169,7 @@ namespace MedianGrassReplacement.Systems
         protected override void OnGamePreload(Purpose p,GameMode mode){ _cityStart.Reset();base.OnGamePreload(p,mode);Restore();requested.Clear();requestedNodes.Clear();}
         private readonly CityLoadStart _cityStart = new CityLoadStart();
         protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
-        protected override void OnGameLoadingComplete(Purpose p, GameMode mode) { base.OnGameLoadingComplete(p, mode); if (_cityStart.Begin()) StartCity(p, mode); }
+        protected override void OnGameLoadingComplete(Purpose p, GameMode mode) { base.OnGameLoadingComplete(p, mode); if (_cityStart.AtLoadingComplete(this)) StartCity(p, mode); }
         private void StartCity(Purpose p, GameMode mode){initial=true;}
         protected override void OnUpdate()
         {long started=ModDiagnostics.RuntimeCosts.Begin();try{UpdateMeasuredCore();}finally{ModDiagnostics.RuntimeCosts.End("StreetLightingSystem",started);ModDiagnostics.RuntimeCosts.Workload("HiddenStreetLamps",owned.Count,requested.Count+requestedNodes.Count);}}
@@ -201,7 +201,7 @@ namespace MedianGrassReplacement.Systems
                 }
                 ownedNodes.Clear();foreach(var owner in owned.Values)if(EntityManager.HasComponent<Node>(owner))ownedNodes.Add(owner);
             }
-            catch(System.Exception error){Restore();Enabled=false;Mod.Log.Error("Street lighting stopped and restored its owned changes: "+error);}
+            catch(System.Exception error){Restore();Enabled=false;_cityStart.Stopped();Mod.Log.Error("Street lighting stopped and restored its owned changes: "+error);}
         }
     }
 }
