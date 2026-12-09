@@ -197,8 +197,6 @@ namespace MedianGrassReplacement.Systems
             Entity group = Entity.Null;
             if (_toolbarGroup != null && (!_prefabs.TryGetEntity(_toolbarGroup, out group) || !EntityManager.HasBuffer<UIGroupElement>(group))) return false;
 
-            bool sourceLocked = EntityManager.HasComponent<Locked>(_nativeSource) && EntityManager.IsComponentEnabled<Locked>(_nativeSource);
-
             foreach (var prefab in Assets())
 
             {
@@ -210,12 +208,13 @@ namespace MedianGrassReplacement.Systems
 
                 var data = EntityManager.GetComponentData<UIObjectData>(entity); data.m_Group = Entity.Null; data.m_Priority = prefab.GetComponent<UIObject>().m_Priority; EntityManager.SetComponentData(entity, data);
 
-                if (EntityManager.HasComponent<Locked>(entity)) EntityManager.SetComponentEnabled<Locked>(entity, sourceLocked);
+                // Curbside tools do not wait for the Crosswalk milestone.
+                UpgradeAssetsSystem.Unlock(EntityManager, entity);
 
 
             }
 
-            Mod.Debug("Crosswalk toolbar entries verified in " + (_toolbarGroup != null ? _toolbarGroup.name : "no group") + "; native lock=" + sourceLocked + "; toolbar refresh signaled."); return true;
+            Mod.Debug("Crosswalk toolbar entries verified in " + (_toolbarGroup != null ? _toolbarGroup.name : "no group") + "; unlocked from milestone 0; toolbar refresh signaled."); return true;
 
         }
 

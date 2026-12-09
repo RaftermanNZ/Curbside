@@ -16,7 +16,7 @@ namespace MedianGrassReplacement.Systems
 
         internal static readonly string[] Names = { "RDC Hide Arrows", "RDC Hide Speed Decals", "RDC Hide Both", NodeLineUpgradeTool.AssetName, FarSideLightUpgradeTool.AssetName, GardenCityLightPolicy.AssetName, GardenCityLightPolicy.WireAsset, GardenCityLightPolicy.MastAsset, RoadSideUpgrades.DecalAsset, VisualPowerlineSystem.AssetName, ParkingBanPolicy.AssetName, ApproachStopTool.AssetName, ApproachStopTool.SingleAssetName, CenterlineVisibility.AssetName, ApproachStopTool.YieldAssetName, ApproachStopTool.SingleYieldAssetName, CenterlineUpgradePolicy.Single, CenterlineUpgradePolicy.Double, CenterlineUpgradePolicy.WhiteSingle, CenterlineUpgradePolicy.WhiteDouble, CenterlineUpgradePolicy.YellowSingle, CenterlineUpgradePolicy.YellowDouble, StreetLightingSystem.AssetName, SegmentUpgradePolicy.All, SegmentUpgradePolicy.Lanes, SegmentUpgradePolicy.Edges, SegmentUpgradePolicy.ResetLines, SegmentUpgradePolicy.ResetParking, SegmentUpgradePolicy.ResetAll, RoadFeatureInspector.AssetName, NodeLineUpgradeTool.EdgeAssetName, SegmentUpgradePolicy.Native, LaneDividerPolicy.AssetName, LaneDividerPolicy.Short, LaneDividerPolicy.Long, SectionEdgePolicy.AssetName, EdgeUpgradePolicy.Yellow, EdgeUpgradePolicy.DoubleWhite, EdgeUpgradePolicy.DoubleYellow, CrosswalkUpgradeSystem.FullTName, CrosswalkUpgradeSystem.DividerOnlyName, ParkingHatchPolicy.AssetName, LaneDividerPolicy.Yellow,LaneDividerPolicy.YellowShort,LaneDividerPolicy.YellowLong,LineShapePolicy.Visibility,ParkingHatchPolicy.Yellow,PassingLinePolicy.White,PassingLinePolicy.Yellow, GardenCityLightPolicy.MetalWireAsset, GardenCityLightPolicy.FloridaAsset, VanillaDividerPolicy.Asset };
 
-        private readonly PrefabBase[] _assets = new PrefabBase[Names.Length]; private EntityQuery _sources; private PrefabSystem _prefabs; private UIGroupPrefab _group; private Entity _source; private bool _created, _registered, _lastLocked, _missingLogged;
+        private readonly PrefabBase[] _assets = new PrefabBase[Names.Length]; private EntityQuery _sources; private PrefabSystem _prefabs; private UIGroupPrefab _group; private Entity _source; private bool _created, _registered, _missingLogged;
         private int _waitUntil, _nextLockCheck;
 
         internal PrefabBase FindAsset(string name) { for(int i=0;i<Names.Length;i++)if(Names[i]==name)return _assets[i];return null; }
@@ -31,11 +31,11 @@ namespace MedianGrassReplacement.Systems
             if ((mode & GameMode.GameOrEditor) != GameMode.None) { Enabled = true; _registered = false; _missingLogged = false; _waitUntil = UnityEngine.Time.frameCount + 600; }
         }
 
-        // Every Curbside tool is a copy of the game's Crosswalk road upgrade and
-        // follows its milestone lock. Another mod may move Crosswalk out of its
+        // Every Curbside tool is a copy of the game's Crosswalk road upgrade, but
+        // it does not share its milestone lock: Curbside tools are available from
+        // the start of a new city. Another mod may move Crosswalk out of its
         // toolbar group or strip its UI entry; the tools still register then.
-        private static bool IsLocked(EntityManager manager, Entity entity)
-            => manager.Exists(entity) && manager.HasComponent<Locked>(entity) && manager.IsComponentEnabled<Locked>(entity);
+        private bool _relockLogged;
 
         private readonly ErrorRecovery _recovery = new ErrorRecovery();
         protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, Game.GameMode mode) { base.OnGamePreload(purpose, mode); _recovery.Reset(this, null); }
@@ -90,43 +90,45 @@ namespace MedianGrassReplacement.Systems
                         var data = EntityManager.GetComponentData<UIObjectData>(entity); data.m_Group = Entity.Null; EntityManager.SetComponentData(entity, data);
                     }
                     _registered = true;
-                    _lastLocked = IsLocked(EntityManager, _source);
-                    ApplyLock(_lastLocked);
-                    Mod.Log.Info("Curbside tools registered: " + Names.Length + " from the game's Crosswalk road upgrade (toolbar group=" + (_group != null ? _group.name : "none") + ", locked=" + _lastLocked + ").");
+                    int cleared = Unlock();
+                    Mod.Log.Info("Curbside tools registered: " + Names.Length + " from the game's Crosswalk road upgrade (toolbar group=" + (_group != null ? _group.name : "none") + ", unlocked from milestone 0; cleared " + cleared + " copied locks).");
                     _nextLockCheck = UnityEngine.Time.frameCount + 60;
                     return;
                 }
 
-                // Follow the Crosswalk lock for the rest of the session, so tools unlock
-                // with the milestone instead of on the next load.
+                // The copies keep Crosswalk's unlock requirement, so the game may lock
+                // them again when it re-evaluates milestones. Clear that each second.
                 if (UnityEngine.Time.frameCount < _nextLockCheck) return;
                 _nextLockCheck = UnityEngine.Time.frameCount + 60;
-                bool locked = IsLocked(EntityManager, _source);
-                if (locked == _lastLocked) return;
-                _lastLocked = locked;
-                ApplyLock(locked);
-                Mod.Log.Info("Curbside tools " + (locked ? "locked" : "unlocked") + " with the game's Crosswalk road upgrade.");
+                int relocked = Unlock();
+                if (relocked == 0 || _relockLogged) return;
+                _relockLogged = true;
+                Mod.Log.Info("Curbside tools: the game locked " + relocked + " Curbside tools again; they were unlocked. Logged once per session.");
             }
             catch (System.Exception error) { _recovery.Fail(this, error, "Curbside tool registration stopped."); }
         }
 
-        private void ApplyLock(bool locked)
+        // Returns how many tools were locked. Lock state is the Locked flag alone.
+        // Unlock is the game's one-frame event naming an unlocked prefab; it never
+        // belongs on a prefab entity.
+        private int Unlock()
         {
-            // Lock state is the Locked flag alone. Unlock is the game's one-frame
-            // event naming an unlocked prefab; it never belongs on a prefab entity.
+            int cleared = 0;
             for (int i = 0; i < Names.Length; i++)
-            {
-                if (!_prefabs.TryGetEntity(_assets[i], out var entity)) continue;
-                if (EntityManager.HasComponent<Locked>(entity)) EntityManager.SetComponentEnabled<Locked>(entity, locked);
-            }
+                if (_prefabs.TryGetEntity(_assets[i], out var entity)) cleared += Unlock(EntityManager, entity);
             // The crosswalk and parking tools are separate Crosswalk copies.
             var crossings = World.GetExistingSystemManaged<CrosswalkUpgradeSystem>();
-            if (crossings == null) return;
+            if (crossings == null) return cleared;
             foreach (var asset in crossings.ToolAssets())
-            {
-                if (asset == null || !_prefabs.TryGetEntity(asset, out var entity)) continue;
-                if (EntityManager.HasComponent<Locked>(entity)) EntityManager.SetComponentEnabled<Locked>(entity, locked);
-            }
+                if (asset != null && _prefabs.TryGetEntity(asset, out var entity)) cleared += Unlock(EntityManager, entity);
+            return cleared;
+        }
+
+        internal static int Unlock(EntityManager manager, Entity entity)
+        {
+            if (!manager.Exists(entity) || !manager.HasComponent<Locked>(entity) || !manager.IsComponentEnabled<Locked>(entity)) return 0;
+            manager.SetComponentEnabled<Locked>(entity, false);
+            return 1;
         }
     }
 
