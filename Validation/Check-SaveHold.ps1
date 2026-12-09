@@ -37,7 +37,11 @@ try{
  $firstCall=@($m.Body.Instructions|Where-Object {$_.Operand -is [Mono.Cecil.MethodReference]}|Select-Object -First 1)
  if($release.Count -ne 1 -or $firstCall[0].Operand.Name -ne 'ReleasePaint'){Fail 'RestoreMarkingSerializationScope must release the hold first'}
  if((Calls (Method $a $save 'EndSaveWindow') 'EndPaintHold').Count -ne 1){Fail 'EndSaveWindow must end the hold'}
- if((Calls (Method $a $save 'OnGamePreload') 'ForgetPaintHold').Count -ne 1){Fail 'OnGamePreload must forget the hold'}
+ # The preload reset may run inside the ErrorRecovery.Reset guard, as a lambda.
+ $preload=Method $a $save 'OnGamePreload'
+ $forgets=(Calls $preload 'ForgetPaintHold').Count
+ if($preload -and (Calls $preload 'Reset').Count -eq 1){foreach($i in $preload.Body.Instructions){if($i.OpCode.Code -eq 'Ldftn'){$forgets+=(Calls $i.Operand.Resolve() 'ForgetPaintHold').Count}}}
+ if($forgets -ne 1){Fail 'OnGamePreload must forget the hold'}
  # 4. Only the paint family skips its teardown.
  $paint=@{
   'MedianGrassReplacement.Systems.CurbLineEmissionSystem'='PrepareRetainedMarkingsForSerialization'
