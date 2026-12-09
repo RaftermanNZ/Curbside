@@ -279,6 +279,9 @@ namespace MedianGrassReplacement.Systems
         private static string Constant(object value)
         {
             if (value == null) return "null";
+            // Mono returns an enum constant boxed as the enum (prints its name);
+            // other runtimes return the underlying integer.
+            if (value is Enum) value = Convert.ChangeType(value, Enum.GetUnderlyingType(value.GetType()), CultureInfo.InvariantCulture);
             if (value is float) return "f" + BitConverter.ToInt32(BitConverter.GetBytes((float)value), 0).ToString(CultureInfo.InvariantCulture);
             if (value is double) return "d" + BitConverter.DoubleToInt64Bits((double)value).ToString(CultureInfo.InvariantCulture);
             if (value is string) return "\"" + value + "\"";
