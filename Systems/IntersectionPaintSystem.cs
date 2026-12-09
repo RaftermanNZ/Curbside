@@ -99,7 +99,7 @@ namespace MedianGrassReplacement.Systems
         // 2 ms background budget, so a city's paint does not trickle in over
         // hundreds of frames.
         private const double CatchUpBudgetMs = EditBudgetMs;
-        private double BackgroundBudgetMs => CityLoadStart.Budget(_catchUp ? CatchUpBudgetMs : 2);
+        private double BackgroundBudgetMs => _catchUp ? CatchUpBudgetMs : 2;
 
         private readonly HashSet<Entity> _clipFailures = new HashSet<Entity>();
 
@@ -259,7 +259,7 @@ namespace MedianGrassReplacement.Systems
         protected override void OnGamePreload(Purpose purpose, GameMode mode) { _cityStart.Reset(); base.OnGamePreload(purpose, mode); savedCrossings.Clear(); _externalPaint.Clear(); _active = false; Restore(); }
 
         private readonly CityLoadStart _cityStart = new CityLoadStart();
-        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
         private void StartCity(Purpose purpose, GameMode mode)
         {
@@ -1061,7 +1061,7 @@ namespace MedianGrassReplacement.Systems
                 ProcessEditWork(watch, ref processed);
                 while(_sourceOrder.Count>0)
                 {
-                    if(processed>=CityLoadStart.Count(128)||(processed>=MinimumPerFrame&&watch.Elapsed.TotalMilliseconds>=BackgroundBudgetMs))break;
+                    if(processed>=CityLoadStart.Count(128)||(processed>=MinimumPerFrame&&CityLoadStart.Over(watch.Elapsed.TotalMilliseconds,BackgroundBudgetMs)))break;
                     if(!_sourceOrder.Take(out var source))break;
                     if(_processedClicks.Contains(source))continue;
                     Reconcile(source);processed++;

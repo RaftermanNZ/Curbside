@@ -271,7 +271,7 @@ namespace MedianGrassReplacement.Systems
         // that runs every other Curbside system's initial pass.
         private int _loadDelayUntil;
         private readonly CityLoadStart _cityStart = new CityLoadStart();
-        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
         private void StartCity(Purpose purpose, GameMode mode){_loadDelayUntil=UnityEngine.Time.frameCount+8;Clear();_wire=Entity.Null;_pole=Entity.Null;_assetsUnavailable=false;_active=(mode&GameMode.GameOrEditor)!=GameMode.None;}
 

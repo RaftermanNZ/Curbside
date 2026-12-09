@@ -168,7 +168,7 @@ namespace MedianGrassReplacement.Systems
         public void PreSerialize(Context context)=>Restore();
         protected override void OnGamePreload(Purpose p,GameMode mode){ _cityStart.Reset();base.OnGamePreload(p,mode);Restore();requested.Clear();requestedNodes.Clear();}
         private readonly CityLoadStart _cityStart = new CityLoadStart();
-        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
         protected override void OnGameLoadingComplete(Purpose p, GameMode mode) { base.OnGameLoadingComplete(p, mode); if (_cityStart.Begin()) StartCity(p, mode); }
         private void StartCity(Purpose p, GameMode mode){initial=true;}
         protected override void OnUpdate()

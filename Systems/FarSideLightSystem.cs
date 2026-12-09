@@ -537,7 +537,7 @@ namespace MedianGrassReplacement.Systems
         // Curbside system's initial pass. Signals start a few frames later.
         private int _loadDelayUntil;
         private readonly CityLoadStart _cityStart = new CityLoadStart();
-        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
         private void StartCity(Purpose purpose, GameMode mode){  _loadDelayUntil = UnityEngine.Time.frameCount + 4; ClearSignalLayouts(); nativeSignalChildren.BeginPass(); waitingSignalDefinitions.Clear();signalPresentationChecks.Clear(); _moved.Clear(); maintenance.Clear(); ClearSignalTickets(); ClearLampTracking(); Requested.Clear();CurbsideChangePipeline.For(World).Clear(ChangeConsumer.Signals); _active = (mode & GameMode.GameOrEditor) != GameMode.None; _initial = true; }
 

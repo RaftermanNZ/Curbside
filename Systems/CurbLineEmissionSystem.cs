@@ -563,7 +563,7 @@ namespace MedianGrassReplacement.Systems
         protected override void OnGamePreload(Purpose purpose, GameMode mode) { _cityStart.Reset(); base.OnGamePreload(purpose, mode); CurbsideChangePipeline.Reset(World); _active = false; _diagnosticPaintTarget=Entity.Null; _nodeDividerExternal.Clear(); _externalPaint.Clear(); ClearOwned(); _catalogRequested=true; _definitionCount=-1; }
 
         private readonly CityLoadStart _cityStart = new CityLoadStart();
-        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
         private void StartCity(Purpose purpose, GameMode mode)
         {
@@ -886,7 +886,7 @@ namespace MedianGrassReplacement.Systems
                 foreach(var requested in pending)_roadWorkOrder.Add(requested);
                 while(_roadWorkOrder.Count>0)
                 {
-                    if(rebuilt>=CityLoadStart.Count(32)||(rebuilt>=2&&rebuildWatch.Elapsed.TotalMilliseconds>=CityLoadStart.Budget(2)))break;
+                    if(rebuilt>=CityLoadStart.Count(32)||(rebuilt>=2&&CityLoadStart.Over(rebuildWatch.Elapsed.TotalMilliseconds,2)))break;
                     if(!_roadWorkOrder.Take(out var road))break;
                     var refreshReason = _paintRefreshReasons.TakeReason(road);
                     bool parkingOnly = refreshReason == PaintRefreshReason.Parking;
@@ -2224,7 +2224,7 @@ namespace MedianGrassReplacement.Systems
 
             {
 
-                if(completed.Count>=CityLoadStart.Count(8)||completed.Count>0&&joinWatch.Elapsed.TotalMilliseconds>=CityLoadStart.Budget(2))break;
+                if(completed.Count>=CityLoadStart.Count(8)||completed.Count>0&&CityLoadStart.Over(joinWatch.Elapsed.TotalMilliseconds,2))break;
                 completed.Add(node);
                 var curves = new List<MarkCurve>();
 

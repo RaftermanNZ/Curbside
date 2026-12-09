@@ -147,7 +147,7 @@ namespace MedianGrassReplacement.Systems
             if(owner==Entity.Null)return;system.Remove(owner);FarSideLightSystem.Queue(owner);
         }
         private readonly CityLoadStart _cityStart = new CityLoadStart();
-        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); _cityStart.StartEarly(GetType().Name, () => StartCity(serializationContext.purpose, CityLoadStart.Mode)); }
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
         private void StartCity(Purpose purpose, GameMode mode){active=(mode&GameMode.GameOrEditor)!=GameMode.None;retry=next=0;}
         protected override void OnGamePreload(Purpose purpose,GameMode mode){ _cityStart.Reset();Clear();cable=Entity.Null;pending=null;notified=registered=active=false;base.OnGamePreload(purpose,mode);}

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using Game;
 using Game.SceneFlow;
 
@@ -26,6 +27,21 @@ namespace MedianGrassReplacement.Systems
             return true;
         }
 
+        // From OnGameLoaded. The game disables a system whose OnGameLoaded
+        // throws, but only logs an exception from OnGameLoadingComplete. An
+        // early start that fails is logged and left for OnGameLoadingComplete
+        // to run again, as before this change, so it never disables a system.
+        internal void StartEarly(string system, Action start)
+        {
+            if (!Begin()) return;
+            try { start(); }
+            catch (Exception error)
+            {
+                _started = false;
+                Mod.Log.Warn(system + ": early load start failed; retrying at loading complete. " + error.Message);
+            }
+        }
+
         // OnGamePreload receives GameManager.gameMode, so this is the same
         // mode the load's other callbacks see.
         internal static GameMode Mode
@@ -40,10 +56,27 @@ namespace MedianGrassReplacement.Systems
             get { var game = GameManager.instance; return game != null && game.isGameLoading; }
         }
 
-        // Per-frame work limits are raised while the loading screen hides the
-        // frames, so the first pass finishes before the city is shown.
-        internal const double LoadingBudgetMs = 12;
-        internal static double Budget(double normalMs) => Loading ? Math.Max(normalMs, LoadingBudgetMs) : normalMs;
+        // While the loading screen is up, a pass may continue past its normal
+        // per-frame budget until one shared allowance for the frame is used.
+        // The allowance is shared by every Curbside system, so the loading
+        // screen grows by at most about this much per frame whatever the city
+        // size. Work that does not fit continues after load at normal budgets.
+        internal const double LoadingFrameMs = 16;
+        private static int s_frame = -1;
+        private static long s_deadline;
+        internal static bool Over(double elapsedMs, double normalMs)
+        {
+            if (elapsedMs < normalMs) return false;
+            if (!Loading) return true;
+            int frame = UnityEngine.Time.frameCount;
+            long now = Stopwatch.GetTimestamp();
+            if (frame != s_frame)
+            {
+                s_frame = frame;
+                s_deadline = now + (long)(LoadingFrameMs * Stopwatch.Frequency / 1000.0);
+            }
+            return now >= s_deadline;
+        }
         internal static int Count(int normal) => Loading ? normal * 8 : normal;
     }
 }
