@@ -53,8 +53,11 @@ namespace MedianGrassReplacement.Systems
   internal Entity Variant(Entity source)=>_variants.TryGetValue(source,out var prefab)?Ready(prefab):Entity.Null;
 
   protected override void OnCreate(){base.OnCreate();_prefabs=World.GetOrCreateSystemManaged<PrefabSystem>();_geometry=GetEntityQuery(ComponentType.ReadOnly<PrefabData>(),ComponentType.ReadOnly<NetLaneGeometryData>(),ComponentType.ReadOnly<NetLaneArchetypeData>(),ComponentType.Exclude<MGRPrivateVisualPrefab>());}
-  protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose,GameMode mode){base.OnGamePreload(purpose,mode);_variants.Clear();_whiteVariants.Clear();_count=-1;_waiting=true;catalogDeferred=false;}
-  protected override void OnGameLoadingComplete(Colossal.Serialization.Entities.Purpose purpose,GameMode mode){base.OnGameLoadingComplete(purpose,mode);_count=-1;_waiting=true;catalogDeferred=false;Enabled=true;}
+  protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose,GameMode mode){ _cityStart.Reset();base.OnGamePreload(purpose,mode);_variants.Clear();_whiteVariants.Clear();_count=-1;_waiting=true;catalogDeferred=false;}
+  private readonly CityLoadStart _cityStart = new CityLoadStart();
+        protected override void OnGameLoaded(Colossal.Serialization.Entities.Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoadingComplete(Colossal.Serialization.Entities.Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
+        private void StartCity(Colossal.Serialization.Entities.Purpose purpose, GameMode mode){_count=-1;_waiting=true;catalogDeferred=false;Enabled=true;}
 
   private NetLaneGeometryPrefab Clone(NetLaneGeometryPrefab source,NetLaneMeshInfo[] meshes,string name)
 

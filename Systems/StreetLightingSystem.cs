@@ -166,8 +166,11 @@ namespace MedianGrassReplacement.Systems
             owned.Clear();modeCache.Clear();priorOff.Clear();nodeWork.Clear();ownedNodes.Clear();initial=true;
         }
         public void PreSerialize(Context context)=>Restore();
-        protected override void OnGamePreload(Purpose p,GameMode mode){base.OnGamePreload(p,mode);Restore();requested.Clear();requestedNodes.Clear();}
-        protected override void OnGameLoadingComplete(Purpose p,GameMode mode){base.OnGameLoadingComplete(p,mode);initial=true;}
+        protected override void OnGamePreload(Purpose p,GameMode mode){ _cityStart.Reset();base.OnGamePreload(p,mode);Restore();requested.Clear();requestedNodes.Clear();}
+        private readonly CityLoadStart _cityStart = new CityLoadStart();
+        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoadingComplete(Purpose p, GameMode mode) { base.OnGameLoadingComplete(p, mode); if (_cityStart.Begin()) StartCity(p, mode); }
+        private void StartCity(Purpose p, GameMode mode){initial=true;}
         protected override void OnUpdate()
         {long started=ModDiagnostics.RuntimeCosts.Begin();try{UpdateMeasuredCore();}finally{ModDiagnostics.RuntimeCosts.End("StreetLightingSystem",started);ModDiagnostics.RuntimeCosts.Workload("HiddenStreetLamps",owned.Count,requested.Count+requestedNodes.Count);}}
         private void UpdateMeasuredCore()

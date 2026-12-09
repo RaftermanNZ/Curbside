@@ -177,9 +177,12 @@ namespace MedianGrassReplacement.Systems
 
         }
 
-        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); Clear(); _active = (mode & GameMode.GameOrEditor) != GameMode.None; _initial = true; _requested = true; }
+        private readonly CityLoadStart _cityStart = new CityLoadStart();
+        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
+        private void StartCity(Purpose purpose, GameMode mode){  Clear(); _active = (mode & GameMode.GameOrEditor) != GameMode.None; _initial = true; _requested = true; }
 
-        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _active = false; Clear(); }
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { _cityStart.Reset(); base.OnGamePreload(purpose, mode); _active = false; Clear(); }
 
         protected override void OnDestroy() { Clear(); base.OnDestroy(); }
 
@@ -283,7 +286,7 @@ namespace MedianGrassReplacement.Systems
 
             if (_build == null) return;
 
-            int budget = 12;
+            int budget = CityLoadStart.Count(12);
 
             while (budget-- > 0 && _build.Cursor < _build.Tiles.Count)
 

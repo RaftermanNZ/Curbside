@@ -477,6 +477,9 @@ namespace MedianGrassReplacement.Systems
         private EntityArchetype _lineArchetype;
 
         private bool _active, _initial = true, _waitingLogged, _previousEnabled;
+        // Curb lines still have their first pass, queued roads or junction joins
+        // to build. Junction paint is fitted to these after a load.
+        internal bool CatchingUp => _active && (_initial || _roadWorkOrder.Count != 0 || _dirtyNodes.Count != 0);
 
         private int _ownedCount;
 
@@ -557,14 +560,13 @@ namespace MedianGrassReplacement.Systems
 
         public void PreSerialize(Colossal.Serialization.Entities.Context context) { PrepareRetainedMarkingsForSerialization(); }
 
-        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); CurbsideChangePipeline.Reset(World); _active = false; _diagnosticPaintTarget=Entity.Null; _nodeDividerExternal.Clear(); _externalPaint.Clear(); ClearOwned(); _catalogRequested=true; _definitionCount=-1; }
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { _cityStart.Reset(); base.OnGamePreload(purpose, mode); CurbsideChangePipeline.Reset(World); _active = false; _diagnosticPaintTarget=Entity.Null; _nodeDividerExternal.Clear(); _externalPaint.Clear(); ClearOwned(); _catalogRequested=true; _definitionCount=-1; }
 
-        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
-
+        private readonly CityLoadStart _cityStart = new CityLoadStart();
+        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
+        private void StartCity(Purpose purpose, GameMode mode)
         {
-
-            base.OnGameLoadingComplete(purpose, mode);
-
             ClearOwned();
 
             _active = (mode & GameMode.GameOrEditor) != GameMode.None;
@@ -884,7 +886,7 @@ namespace MedianGrassReplacement.Systems
                 foreach(var requested in pending)_roadWorkOrder.Add(requested);
                 while(_roadWorkOrder.Count>0)
                 {
-                    if(rebuilt>=32||(rebuilt>=2&&rebuildWatch.Elapsed.TotalMilliseconds>=2))break;
+                    if(rebuilt>=CityLoadStart.Count(32)||(rebuilt>=2&&rebuildWatch.Elapsed.TotalMilliseconds>=CityLoadStart.Budget(2)))break;
                     if(!_roadWorkOrder.Take(out var road))break;
                     var refreshReason = _paintRefreshReasons.TakeReason(road);
                     bool parkingOnly = refreshReason == PaintRefreshReason.Parking;
@@ -2217,12 +2219,12 @@ namespace MedianGrassReplacement.Systems
         {
 
             var completed=_completedJoins;completed.Clear();var joinWatch=_joinWatch;joinWatch.Restart();
-            WorkBatchPolicy.Take(_dirtyNodes,_joinCandidates,8);
+            WorkBatchPolicy.Take(_dirtyNodes,_joinCandidates,CityLoadStart.Count(8));
             foreach (var node in _joinCandidates)
 
             {
 
-                if(completed.Count>=8||completed.Count>0&&joinWatch.Elapsed.TotalMilliseconds>=2)break;
+                if(completed.Count>=CityLoadStart.Count(8)||completed.Count>0&&joinWatch.Elapsed.TotalMilliseconds>=CityLoadStart.Budget(2))break;
                 completed.Add(node);
                 var curves = new List<MarkCurve>();
 

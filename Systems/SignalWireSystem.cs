@@ -146,8 +146,11 @@ namespace MedianGrassReplacement.Systems
             Entity owner=Entity.Null;foreach(var item in system.entries)if(item.Value.Wires.Contains(wire)){owner=item.Key;break;}
             if(owner==Entity.Null)return;system.Remove(owner);FarSideLightSystem.Queue(owner);
         }
-        protected override void OnGameLoadingComplete(Purpose purpose,GameMode mode){base.OnGameLoadingComplete(purpose,mode);active=(mode&GameMode.GameOrEditor)!=GameMode.None;retry=next=0;}
-        protected override void OnGamePreload(Purpose purpose,GameMode mode){Clear();cable=Entity.Null;pending=null;notified=registered=active=false;base.OnGamePreload(purpose,mode);}
+        private readonly CityLoadStart _cityStart = new CityLoadStart();
+        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
+        private void StartCity(Purpose purpose, GameMode mode){active=(mode&GameMode.GameOrEditor)!=GameMode.None;retry=next=0;}
+        protected override void OnGamePreload(Purpose purpose,GameMode mode){ _cityStart.Reset();Clear();cable=Entity.Null;pending=null;notified=registered=active=false;base.OnGamePreload(purpose,mode);}
         protected override void OnDestroy(){Clear();base.OnDestroy();}
     }
 }

@@ -531,12 +531,15 @@ namespace MedianGrassReplacement.Systems
             InitializeNativeSignalEvents();
         }
 
-        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _active = false; junctionFootprints.Clear(); sidewalkFootprints.Clear(); ForgetSaveHold(); Restore(); }
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { _cityStart.Reset(); base.OnGamePreload(purpose, mode); _active = false; junctionFootprints.Clear(); sidewalkFootprints.Clear(); ForgetSaveHold(); Restore(); }
 
         // Load stagger: the first frame after a load also runs every other
         // Curbside system's initial pass. Signals start a few frames later.
         private int _loadDelayUntil;
-        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); _loadDelayUntil = UnityEngine.Time.frameCount + 4; ClearSignalLayouts(); nativeSignalChildren.BeginPass(); waitingSignalDefinitions.Clear();signalPresentationChecks.Clear(); _moved.Clear(); maintenance.Clear(); ClearSignalTickets(); ClearLampTracking(); Requested.Clear();CurbsideChangePipeline.For(World).Clear(ChangeConsumer.Signals); _active = (mode & GameMode.GameOrEditor) != GameMode.None; _initial = true; }
+        private readonly CityLoadStart _cityStart = new CityLoadStart();
+        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
+        private void StartCity(Purpose purpose, GameMode mode){  _loadDelayUntil = UnityEngine.Time.frameCount + 4; ClearSignalLayouts(); nativeSignalChildren.BeginPass(); waitingSignalDefinitions.Clear();signalPresentationChecks.Clear(); _moved.Clear(); maintenance.Clear(); ClearSignalTickets(); ClearLampTracking(); Requested.Clear();CurbsideChangePipeline.For(World).Clear(ChangeConsumer.Signals); _active = (mode & GameMode.GameOrEditor) != GameMode.None; _initial = true; }
 
         protected override void OnDestroy() { Restore(); base.OnDestroy(); }
 

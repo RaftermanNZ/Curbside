@@ -69,6 +69,8 @@ namespace MedianGrassReplacement.Systems
         private PrefabSystem _prefabs;
 
         private bool _active, _initial = true;
+        private const int CurbWaitFrames = 120;
+        private int _curbWaitUntil;
 
         private Entity _white; private bool _previousYellow; private string _previousCenterStyle; private int _catalogVersion=-1;
 
@@ -97,7 +99,7 @@ namespace MedianGrassReplacement.Systems
         // 2 ms background budget, so a city's paint does not trickle in over
         // hundreds of frames.
         private const double CatchUpBudgetMs = EditBudgetMs;
-        private double BackgroundBudgetMs => _catchUp ? CatchUpBudgetMs : 2;
+        private double BackgroundBudgetMs => CityLoadStart.Budget(_catchUp ? CatchUpBudgetMs : 2);
 
         private readonly HashSet<Entity> _clipFailures = new HashSet<Entity>();
 
@@ -254,15 +256,17 @@ namespace MedianGrassReplacement.Systems
 
         }
 
-        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); savedCrossings.Clear(); _externalPaint.Clear(); _active = false; Restore(); }
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { _cityStart.Reset(); base.OnGamePreload(purpose, mode); savedCrossings.Clear(); _externalPaint.Clear(); _active = false; Restore(); }
 
-        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
-
+        private readonly CityLoadStart _cityStart = new CityLoadStart();
+        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
+        private void StartCity(Purpose purpose, GameMode mode)
         {
-
-            base.OnGameLoadingComplete(purpose, mode); savedCrossings.Clear(); Restore();
+            savedCrossings.Clear(); Restore();
 
             _active = (mode & GameMode.GameOrEditor) != GameMode.None;
+            _curbWaitUntil = UnityEngine.Time.frameCount + CurbWaitFrames;
 
         }
 
@@ -819,6 +823,14 @@ namespace MedianGrassReplacement.Systems
             }
 
             if (!_active || Mod.Settings == null) return;
+            // After a load, junction paint is fitted to curb lines that are
+            // still being built. Start the first pass once they have settled,
+            // so each junction is painted once instead of being repainted as
+            // every curb road finishes. Requests that arrive meanwhile are
+            // covered by the full pass. The wait is bounded.
+            if (_initial && UnityEngine.Time.frameCount < _curbWaitUntil
+                && World.GetExistingSystemManaged<CurbLineEmissionSystem>()?.CatchingUp == true) return;
+            _curbWaitUntil = 0;
             _preservedAnchors.Clear();
             _preservedTraffic.Clear();
 
@@ -1049,7 +1061,7 @@ namespace MedianGrassReplacement.Systems
                 ProcessEditWork(watch, ref processed);
                 while(_sourceOrder.Count>0)
                 {
-                    if(processed>=128||(processed>=MinimumPerFrame&&watch.Elapsed.TotalMilliseconds>=BackgroundBudgetMs))break;
+                    if(processed>=CityLoadStart.Count(128)||(processed>=MinimumPerFrame&&watch.Elapsed.TotalMilliseconds>=BackgroundBudgetMs))break;
                     if(!_sourceOrder.Take(out var source))break;
                     if(_processedClicks.Contains(source))continue;
                     Reconcile(source);processed++;

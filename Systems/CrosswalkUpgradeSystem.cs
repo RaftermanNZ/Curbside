@@ -120,12 +120,12 @@ namespace MedianGrassReplacement.Systems
 
         protected override void OnDestroy() { DetachInput(); base.OnDestroy(); }
 
-        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
-
+        protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _cityStart.Reset(); }
+        private readonly CityLoadStart _cityStart = new CityLoadStart();
+        protected override void OnGameLoaded(Context serializationContext) { base.OnGameLoaded(serializationContext); if (_cityStart.Begin()) StartCity(serializationContext.purpose, CityLoadStart.Mode); }
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode) { base.OnGameLoadingComplete(purpose, mode); if (_cityStart.Begin()) StartCity(purpose, mode); }
+        private void StartCity(Purpose purpose, GameMode mode)
         {
-
-            base.OnGameLoadingComplete(purpose, mode);
-
             if ((mode & GameMode.GameOrEditor) == GameMode.None) return;
 
             Enabled = true;
