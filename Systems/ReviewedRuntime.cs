@@ -7,10 +7,12 @@ namespace MedianGrassReplacement.Systems
     // Unity.Entities.dll and Colossal.Core.dll from the audited install.
     //
     // A store can ship the same game version as its own compilation (the
-    // Microsoft Store edition of 1.7.0f1 has other module IDs than Steam's), so
-    // a reviewed version is accepted with any module IDs. Save content is the
-    // exception: ExactRelease keeps the save paint hold and marking retention
-    // to the audited modules, and other builds use the general save path.
+    // Microsoft Store edition of 1.7.0f1 has other module IDs than Steam's).
+    // Editions of one version are functionally the same game, so a reviewed
+    // version is accepted with any module IDs, saves included. The features
+    // keep their own runtime checks: crosswalk hooks and visibility ownership
+    // verify the members and query shape they use, and the save hold verifies
+    // at every save that the native serializer still skips Disabled entities.
     // An unreviewed game version (a later patch) keeps the general paths
     // everywhere until it is audited and added here.
     internal static class ReviewedRuntime
@@ -79,10 +81,9 @@ namespace MedianGrassReplacement.Systems
         }
 
         internal static bool Release(Guid game, Guid entities, Guid core)
-            => ExactRelease(game, entities, core) || (Running(0, game) && Running(1, entities) && Running(2, core));
+            => Exact(game, entities, core) || (Running(0, game) && Running(1, entities) && Running(2, core));
 
-        // Save content only: the audited modules themselves.
-        internal static bool ExactRelease(Guid game, Guid entities, Guid core)
+        private static bool Exact(Guid game, Guid entities, Guid core)
         {
             foreach (var build in Builds)
                 if (build.Modules[0] == game && build.Modules[1] == entities && build.Modules[2] == core) return true;
@@ -93,13 +94,13 @@ namespace MedianGrassReplacement.Systems
         internal static string Describe()
         {
             Guid game = LoadedModules[0], entities = LoadedModules[1], core = LoadedModules[2];
-            bool exact = ExactRelease(game, entities, core);
+            bool exact = Exact(game, entities, core);
             string full;
             try { full = global::Game.Version.current.fullVersion; } catch (Exception) { full = RunningVersion ?? "unknown"; }
             return "Game build: " + full + " platform=" + UnityEngine.Application.platform
                 + " Game=" + game + " Entities=" + entities + " Core=" + core + " reviewed="
                 + (exact ? "exact." : VersionReviewed
-                    ? "version (another compilation of a reviewed version): native paths enabled; saves use the general path."
+                    ? "version (another compilation of a reviewed version): native paths enabled."
                     : "no. Not a game version Curbside has reviewed: lined and invisible crosswalks and native visibility ownership stay off; other tools use their general paths.");
         }
     }

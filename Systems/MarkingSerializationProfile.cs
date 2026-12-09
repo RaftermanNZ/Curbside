@@ -15,7 +15,7 @@ namespace MedianGrassReplacement.Systems
                 // query exclusion, writer ownership and save/GPU ordering re-audited.
                 // 1.7.0f1 adds Visitor to saved types and ActivitySpotHuman to the
                 // exclusions; Temp and Deleted remain excluded.
-                || ReviewedRuntime.ExactRelease(game, entities, core);
+                || ReviewedRuntime.Release(game, entities, core);
         }
 
         internal static readonly bool Supported = Matches(
