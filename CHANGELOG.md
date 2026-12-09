@@ -1,3 +1,42 @@
+# Curbside 0.7.3
+
+This update makes Curbside's tools available from the start of a new city, and makes loading and saving smoother.
+
+## Tools
+
+- Curbside tools can be used from the start of a new city. Previously they stayed unavailable until the first milestone, and after loading a save they could stay unavailable until the next milestone was reached. The game's own Crosswalk upgrade keeps its usual milestone.
+- Curbside tools now also appear when another mod moves or hides the game's Crosswalk road upgrade.
+- On a game version Curbside has not been checked against, the panel now says that lined and invisible crosswalks are not available on that version, instead of asking you to wait for the city to finish loading.
+
+## Game editions
+
+- Other editions of a supported game version, such as the Microsoft Store / Xbox PC edition of 1.7.0, now get lined and invisible crosswalks and the same faster paths as the Steam edition.
+
+## Loading
+
+- Curb lines, junction paint and curb decals are built while the loading screen is still up, so most cities appear with their markings instead of having them fill in after the screen closes. Curbside adds at most a small, fixed amount of work to each loading frame; anything left over finishes after the load as before.
+- After a load, junctions nearest the camera are painted first.
+- With Curbside textures turned off, the first frame after a load no longer searches every loaded material.
+
+## Saving
+
+- Curbside signals stay in place while the game saves. Previously they were reset and redone after every save.
+- Cars and pedestrians start moving again as soon as the game has written the save, instead of about half a second later.
+- Saved games are unchanged and remain compatible with earlier versions.
+
+## Reliability
+
+- If one part of Curbside runs into an error, only that part pauses, and only for the current city. It starts again when a city is loaded, instead of staying off until the game is restarted. Markings you placed are saved on the roads and are not affected.
+- Curbside no longer sends empty "unlocked" notices to the game and other mods on every frame.
+- Curbside's log now starts with the game version and edition, which helps when reporting a problem.
+
+## Known limitations
+
+- The experimental Pavement Surface textures on assets and surfaces are matched at full texture quality only. At lower texture quality those surfaces stay vanilla.
+- Curbside-styled previews while building new roads are not included.
+
+---
+
 # Curbside 0.7.2
 
 This update makes saving and loading smoother in cities that use Curbside.
