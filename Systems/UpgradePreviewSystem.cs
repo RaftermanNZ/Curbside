@@ -82,7 +82,7 @@ namespace MedianGrassReplacement.Systems
                 bool usablePaint=ParkingSetback.TryLimits(curve.m_Bezier,stopLower,stopUpper,closeStart,closeEnd,Mod.Settings.ParkingIntersectionSetback,out float paintFirst,out float paintLast);
                 for(int i=0;i<count;i++)available[i]=ParkingPaintAvailable(road,lane,curve.m_Bezier,parameters[i],parameters[i+1],usablePaint,paintFirst,paintLast);
                 var markers=ParkingMarkPlacement.BayMarkers(parameters,available,0,1);
-                foreach(var stroke in ParkingMarkPlacement.BuildBayStyle(boundary,0,1,markers,!inward,(ParkingBayStyle)(mode-2),width,closeStart,closeEnd,Mod.Settings.CloseParkingAtBuildingEntrances))output.Add(stroke);
+                foreach(var stroke in ParkingMarkPlacement.BuildBayStyle(boundary,0,1,markers,!inward,(ParkingBayStyle)(mode-2),width,closeStart,closeEnd,Mod.Settings.CloseParkingAtBuildingEntrances||Mod.Settings.HatchAtBuildingEntrances))output.Add(stroke);
             }return output;
         }
     }
