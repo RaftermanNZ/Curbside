@@ -59,8 +59,10 @@ namespace MedianGrassReplacement.Localization
             Option(nameof(Setting.SurfaceTexturesOnAssets),"Apply road and sidewalk textures to assets and surfaces (Experimental)","Use the selected road texture on vanilla Pavement Surface 01 and the selected sidewalk texture on vanilla Pavement Surface 02, on building grounds and placed surfaces. Other surface types and custom textures are preserved. Default off.");
             Option(nameof(Setting.ApplySurfaceTextures),"Apply surface textures","Refresh the shared texture list and reload the selected road and sidewalk images.");
             Option(nameof(Setting.SurfaceTextureStatus),"Surface status","Material counts, cache estimate and loading errors for global road and sidewalk textures.");
-            Option(nameof(Setting.HatchAtBuildingEntrances),"Hatching at building entrances","When a Parking-end hatching upgrade is applied, include parking-strip space excluded by native commercial building access. Visual only; does not change access or parking. Default on.");
-            Option(nameof(Setting.CloseParkingAtBuildingEntrances),"Close parking markings at building entrances","Split bay paint at native building-access exclusions and add terminal marks there. Does not change actual bay placement or availability. Default off; intersection terminals remain.");
+            Option(nameof(Setting.CloseParkingAtBuildingEntrances),"Remove markings at building entrances","Remove bay paint in front of building driveways and add terminal marks where the bays end. Does not change actual bay placement or availability. Default off; intersection terminals remain.");
+            Option(nameof(Setting.HatchAtBuildingEntrances),"Hatch commercial building entrances","Hatch the parking space in front of commercial building driveways when a Parking-end hatching upgrade is applied. Requires Remove markings at building entrances. Visual only. Default on.");
+            Option(nameof(Setting.HatchAtIntersections),"Hatch setback area","Hatch the part of a parking lane near a junction where traffic lanes cross it, within the parking setback, when a Parking-end hatching upgrade is applied. Visual only. Default on.");
+            Option(nameof(Setting.HatchAtIndustrialEntrances),"Hatch industrial building entrances","Hatch the parking space in front of industrial building driveways when a Parking-end hatching upgrade is applied. Requires Remove markings at building entrances. Visual only. Default on.");
             Option(nameof(Setting.PowerlineHeight), "Powerline height (m)", "Resize decorative poles vertically while keeping their bases grounded. Wire terminals scale with the pole. Range 5-100 m; default 8 m. Existing upgraded runs rebuild.");
 
             Option(nameof(Setting.PowerlinePoleSpacing), "Powerline pole spacing (m)", "Target spacing along each complete road section. Both geometry halves share one spacing calculation. Longer spacing uses fewer poles. Existing upgrades rebuild when changed.");
@@ -169,7 +171,7 @@ namespace MedianGrassReplacement.Localization
 
             Option(nameof(Setting.FixedParkingBayLength), "Marked bay length (m)", "Applies to marked parking upgrades. Range: 7–8 m; default: 7.5 m. Cars already parked move when they leave.");
 
-            Option(nameof(Setting.ParkingIntersectionSetback), "Parking setback (m)", "Keep upgraded parking away from intersections. Also controls the exact maximum end-hatch length, without rounding to whole bays. Hatches only occupy excluded native parking space. Default: 6.5 m.");
+            Option(nameof(Setting.ParkingIntersectionSetback), "Parking setback at intersections (m)", "Keep upgraded parking away from intersections. Also controls the exact maximum end-hatch length, without rounding to whole bays. Hatches only occupy excluded native parking space. Default: 6.5 m.");
 
             Option(nameof(Setting.CrosswalkUpgradeWidth), "Crossing width (m)", "Overall width between the two outer line edges. Only affects this mod's two-line crossings. Default: 3 m.");
 
