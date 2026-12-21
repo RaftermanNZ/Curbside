@@ -36,13 +36,29 @@ namespace MedianGrassReplacement.Systems
     {
         private bool BuildingAccess(Entity entity,bool commercialOnly=false)
         {
-            for(int i=0;i<8&&EntityManager.Exists(entity);i++)
+            // A driveway is a road-owned SideConnection car lane. The road (edge/node) lists the buildings
+            // attached to it in ConnectedBuilding; the zoning components live on those buildings.
+            if(!EntityManager.Exists(entity)||!EntityManager.HasComponent<Game.Net.CarLane>(entity)||!EntityManager.HasComponent<Owner>(entity))return false;
+            if((EntityManager.GetComponentData<Game.Net.CarLane>(entity).m_Flags&Game.Net.CarLaneFlags.SideConnection)==0)return false;
+            var owner=EntityManager.GetComponentData<Owner>(entity).m_Owner;
+            if(!EntityManager.Exists(owner)||!EntityManager.HasBuffer<Game.Buildings.ConnectedBuilding>(owner))return false;
+            if(!commercialOnly)return true;
+            // The buffer is per edge, so pick the building this driveway actually serves: the connected
+            // building closest to either end of the lane.
+            if(!EntityManager.HasComponent<Curve>(entity))return false;
+            var bezier=EntityManager.GetComponentData<Curve>(entity).m_Bezier;
+            Entity nearest=Entity.Null;float best=float.MaxValue;
+            foreach(var connected in EntityManager.GetBuffer<Game.Buildings.ConnectedBuilding>(owner,true))
             {
-                if(EntityManager.HasComponent<Game.Buildings.Building>(entity))return !commercialOnly||EntityManager.HasComponent<Game.Buildings.CommercialProperty>(entity);
-                if(!EntityManager.HasComponent<Owner>(entity))return false;
-                var parent=EntityManager.GetComponentData<Owner>(entity).m_Owner;if(parent==entity)return false;entity=parent;
-            }return false;
+                var building=connected.m_Building;
+                if(!EntityManager.Exists(building)||!EntityManager.HasComponent<Game.Objects.Transform>(building))continue;
+                var position=EntityManager.GetComponentData<Game.Objects.Transform>(building).m_Position;
+                float distance=math.min(math.distancesq(position,bezier.a),math.distancesq(position,bezier.d));
+                if(distance<best){best=distance;nearest=building;}
+            }
+            return nearest!=Entity.Null&&EntityManager.HasComponent<Game.Buildings.CommercialProperty>(nearest);
         }
+
         private bool AccessBlocked(Entity lane,float lower,float upper,bool commercialOnly=false)
         {
             if(!EntityManager.HasBuffer<LaneOverlap>(lane))return false;
@@ -94,11 +110,24 @@ namespace MedianGrassReplacement.Systems
                     }
                 }
                 if(Mod.Settings.HatchAtBuildingEntrances)
+                {
+                    var entrance=new List<float2>();
                     for(int i=0;i<count;i++)
                     {
-                        float a=ParkingMarkPlacement.SlotParameter(curve.m_Bezier,math.max(0,offset+i*interval)),b=ParkingMarkPlacement.SlotParameter(curve.m_Bezier,math.min(curve.m_Length,offset+(i+1)*interval));
-                        if(ParkingBlocked(lane,a,b)&&AccessBlocked(lane,a,b,true)&&b>a)ranges.Add(new float2(a,b));
+                        float d0=math.max(0,offset+i*interval),d1=math.min(curve.m_Length,offset+(i+1)*interval);
+                        float a=ParkingMarkPlacement.SlotParameter(curve.m_Bezier,d0),b=ParkingMarkPlacement.SlotParameter(curve.m_Bezier,d1);
+                        if(ParkingBlocked(lane,a,b)&&AccessBlocked(lane,a,b,true)&&b>a)entrance.Add(new float2(d0,d1));
                     }
+                    // Keep the hatch clear of the neighbouring bay paint: merge adjacent slots, then pull both ends in
+                    // by the same distance in metres (measured along the lane, so both ends match).
+                    const float HatchGap=1f;
+                    foreach(var range in NorthAmericanLinePolicy.Merge(entrance))
+                    {
+                        if(range.y-range.x<=HatchGap*2)continue;
+                        float a=ParkingMarkPlacement.SlotParameter(curve.m_Bezier,range.x+HatchGap),b=ParkingMarkPlacement.SlotParameter(curve.m_Bezier,range.y-HatchGap);
+                        if(b>a)ranges.Add(new float2(a,b));
+                    }
+                }
                 var path=curve.m_Bezier;path.a.y+=.015f;path.b.y+=.015f;path.c.y+=.015f;path.d.y+=.015f;
                 float nativeWidth=EntityManager.GetComponentData<NetLaneData>(prefab).m_Width;
                 var priorityStops=ReadStopMarks(road);
