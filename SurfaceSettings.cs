@@ -42,10 +42,15 @@ namespace MedianGrassReplacement
         private void SurfaceUvChanged(){if(_runtimeEventsEnabled){ApplyAndSave();GlobalSurfaceMaterialSystem.RequestUvRefresh();}}
         [Exclude][SettingsUIButton][SettingsUISection(kTexturesTab,kSurfaceGroup)]public bool ApplySurfaceTextures{set{if(value){SurfaceTextureCatalog.Invalidate();TextureCatalog.Invalidate();ApplyAndSave();GlobalSurfaceMaterialSystem.RequestRefresh();}}}
         [Exclude][SettingsUIMultilineText][SettingsUISection(kTexturesTab,kSurfaceGroup)]public string SurfaceTextureStatus=>Localization.LocalizationService.Text(GlobalSurfaceMaterialSystem.Status);
-        [SettingsUISection(kMainTab,kParkingGroup)]public bool HatchAtBuildingEntrances{get=>_hatchAtAccess;set{if(value==_hatchAtAccess)return;_hatchAtAccess=value;ParkingPaintChanged();}}
+        // Order matters: the settings page lists these after the two parking sliders in Setting.cs.
+        // "Remove markings" is the master switch; the two hatch options only apply when it is on.
+        [SettingsUISection(kMainTab,kParkingGroup)]public bool HatchAtIntersections{get=>_hatchIntersections;set{if(value==_hatchIntersections)return;_hatchIntersections=value;ParkingPaintChanged();}}
+        public bool EntranceHatchDisabled()=>!CloseParkingAtBuildingEntrances;
         [SettingsUISection(kMainTab,kParkingGroup)]public bool CloseParkingAtBuildingEntrances{get=>_closeAtAccess;set{if(value==_closeAtAccess)return;_closeAtAccess=value;ParkingPaintChanged();}}
-        private bool _hatchAtAccess,_closeAtAccess;
+        [SettingsUIDisableByCondition(typeof(Setting),nameof(EntranceHatchDisabled))][SettingsUISection(kMainTab,kParkingGroup)]public bool HatchAtBuildingEntrances{get=>_hatchAtAccess;set{if(value==_hatchAtAccess)return;_hatchAtAccess=value;ParkingPaintChanged();}}
+        [SettingsUIDisableByCondition(typeof(Setting),nameof(EntranceHatchDisabled))][SettingsUISection(kMainTab,kParkingGroup)]public bool HatchAtIndustrialEntrances{get=>_hatchIndustrial;set{if(value==_hatchIndustrial)return;_hatchIndustrial=value;ParkingPaintChanged();}}
+        private bool _hatchAtAccess,_closeAtAccess,_hatchIndustrial=true,_hatchIntersections=true;
         private void ParkingPaintChanged(){if(_runtimeEventsEnabled){ApplyAndSave();CurbLineEmissionSystem.RequestRoadRefresh();}}
-        private void SetSurfaceDefaults(){_globalRoadTexture=SurfaceTextureCatalog.BundledRoad;_globalSidewalkTexture=SurfaceTextureCatalog.BundledSidewalk;_roadSurfaceUv=.16f;_sidewalkSurfaceTiling=1f;_surfaceAssets=false;GlobalTextureSelectionVersion=_runtimeEventsEnabled?1:0;SurfaceDefaultVersion=2;_hatchAtAccess=true;_closeAtAccess=false;if(_runtimeEventsEnabled){SurfaceTextureCatalog.Invalidate();GlobalSurfaceMaterialSystem.RequestRefresh();CurbLineEmissionSystem.RequestRoadRefresh();}}
+        private void SetSurfaceDefaults(){_globalRoadTexture=SurfaceTextureCatalog.BundledRoad;_globalSidewalkTexture=SurfaceTextureCatalog.BundledSidewalk;_roadSurfaceUv=.16f;_sidewalkSurfaceTiling=1f;_surfaceAssets=false;GlobalTextureSelectionVersion=_runtimeEventsEnabled?1:0;SurfaceDefaultVersion=2;_hatchAtAccess=true;_hatchIndustrial=true;_hatchIntersections=true;_closeAtAccess=false;if(_runtimeEventsEnabled){SurfaceTextureCatalog.Invalidate();GlobalSurfaceMaterialSystem.RequestRefresh();CurbLineEmissionSystem.RequestRoadRefresh();}}
     }
 }

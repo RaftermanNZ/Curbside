@@ -34,7 +34,7 @@ namespace MedianGrassReplacement.Systems
     }
     public partial class CurbLineEmissionSystem
     {
-        private bool BuildingAccess(Entity entity,bool commercialOnly=false)
+        private bool BuildingAccess(Entity entity,bool hatchOnly=false)
         {
             // A driveway is a road-owned SideConnection car lane. The road (edge/node) lists the buildings
             // attached to it in ConnectedBuilding; the zoning components live on those buildings.
@@ -42,7 +42,7 @@ namespace MedianGrassReplacement.Systems
             if((EntityManager.GetComponentData<Game.Net.CarLane>(entity).m_Flags&Game.Net.CarLaneFlags.SideConnection)==0)return false;
             var owner=EntityManager.GetComponentData<Owner>(entity).m_Owner;
             if(!EntityManager.Exists(owner)||!EntityManager.HasBuffer<Game.Buildings.ConnectedBuilding>(owner))return false;
-            if(!commercialOnly)return true;
+            if(!hatchOnly)return true;
             // The buffer is per edge, so pick the building this driveway actually serves: the connected
             // building closest to either end of the lane.
             if(!EntityManager.HasComponent<Curve>(entity))return false;
@@ -56,25 +56,32 @@ namespace MedianGrassReplacement.Systems
                 float distance=math.min(math.distancesq(position,bezier.a),math.distancesq(position,bezier.d));
                 if(distance<best){best=distance;nearest=building;}
             }
-            return nearest!=Entity.Null&&EntityManager.HasComponent<Game.Buildings.CommercialProperty>(nearest);
+            // hatchOnly: only entrances whose building zoning has its hatch option switched on count.
+            return nearest!=Entity.Null&&
+                (Mod.Settings.HatchAtBuildingEntrances&&EntityManager.HasComponent<Game.Buildings.CommercialProperty>(nearest)
+                ||Mod.Settings.HatchAtIndustrialEntrances&&IsIndustrial(nearest));
         }
 
-        private bool AccessBlocked(Entity lane,float lower,float upper,bool commercialOnly=false)
+        // Industrial zoning covers manufacturing, warehouses/storage and resource extractors; offices and
+        // commercial buildings are separate zonings.
+        private bool IsIndustrial(Entity building)=>EntityManager.HasComponent<Game.Buildings.IndustrialProperty>(building)
+            ||EntityManager.HasComponent<Game.Buildings.StorageProperty>(building)
+            ||EntityManager.HasComponent<Game.Buildings.ExtractorProperty>(building);
+
+        // True when hatching at entrances can apply at all: it needs "Remove markings at building entrances".
+        private static bool EntranceHatchEnabled=>Mod.Settings.CloseParkingAtBuildingEntrances&&(Mod.Settings.HatchAtBuildingEntrances||Mod.Settings.HatchAtIndustrialEntrances);
+
+        private bool AccessBlocked(Entity lane,float lower,float upper,bool hatchOnly=false)
         {
             if(!EntityManager.HasBuffer<LaneOverlap>(lane))return false;
-            foreach(var overlap in EntityManager.GetBuffer<LaneOverlap>(lane,true))if(overlap.m_ThisStart/255f<upper&&overlap.m_ThisEnd/255f>lower&&BuildingAccess(overlap.m_Other,commercialOnly))return true;
+            foreach(var overlap in EntityManager.GetBuffer<LaneOverlap>(lane,true))if(overlap.m_ThisStart/255f<upper&&overlap.m_ThisEnd/255f>lower&&BuildingAccess(overlap.m_Other,hatchOnly))return true;
             return false;
         }
         private bool ParkingPaintAvailable(Entity road,Entity lane,Bezier4x3 path,float lower,float upper,bool usable,float first,float last)
         {
-            bool access=AccessBlocked(lane,lower,upper);
-            if(access)
-            {
-                bool hatched=false;
-                if(Mod.Settings.HatchAtBuildingEntrances&&AccessBlocked(lane,lower,upper,true)&&EntityManager.HasComponent<MGRParkingHatching>(road))
-                {bool left=RoadSideUpgrades.IsLeft(EntityManager,road,MathUtils.Position(path,.5f));hatched=(EntityManager.GetComponentData<MGRParkingHatching>(road).Sides&RoadSideUpgrades.SideMask(left))!=0;}
-                return !Mod.Settings.CloseParkingAtBuildingEntrances&&!hatched;
-            }
+            // Bays in front of a building entrance lose their paint only when "Remove markings" is on;
+            // the hatch (drawn by ParkingHatchPlan) then fills the space for the zonings that have it enabled.
+            if(AccessBlocked(lane,lower,upper))return !Mod.Settings.CloseParkingAtBuildingEntrances;
             if(!ParkingBlocked(lane,lower,upper))return true;
             return usable&&lower>=first&&upper<=last;
         }
@@ -98,7 +105,7 @@ namespace MedianGrassReplacement.Systems
                 bool usable=ParkingSetback.TryLimits(curve.m_Bezier,lower,upper,nearStart,nearEnd,Mod.Settings.ParkingIntersectionSetback,out float first,out float last);
                 // Exact setback length, independent of the native bay grid.
                 // Native parking availability is unchanged; paint is never cut to fit hatches.
-                if(usable&&Mod.Settings.ParkingIntersectionSetback>0)
+                if(Mod.Settings.HatchAtIntersections&&usable&&Mod.Settings.ParkingIntersectionSetback>0)
                 {
                     if(EntityManager.HasBuffer<LaneOverlap>(lane))foreach(var overlap in EntityManager.GetBuffer<LaneOverlap>(lane,true))
                     {
@@ -109,7 +116,7 @@ namespace MedianGrassReplacement.Systems
                         if(nearEnd&&b>math.max(last,a))ranges.Add(new float2(math.max(last,a),b));
                     }
                 }
-                if(Mod.Settings.HatchAtBuildingEntrances)
+                if(EntranceHatchEnabled)
                 {
                     var entrance=new List<float2>();
                     for(int i=0;i<count;i++)

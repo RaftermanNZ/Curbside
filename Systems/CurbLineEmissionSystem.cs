@@ -2053,7 +2053,7 @@ namespace MedianGrassReplacement.Systems
                 for(int i=0;i<count;i++)available[i]=ParkingPaintAvailable(road,lane,curve.m_Bezier,parameters[i],parameters[i+1],usablePaint,paintFirst,paintLast);
                 float margin=.31f/math.max(.1f,MathUtils.Length(boundary));
                 var markers=ParkingMarkPlacement.BayMarkers(parameters,available,lower>0?lower+margin:0,upper<1?upper-margin:1);
-                foreach(var paint in ParkingMarkPlacement.BuildBayStyle(boundary,lower,upper,markers,!inwardLeft,style,width,closeStart,closeEnd,Mod.Settings.CloseParkingAtBuildingEntrances||Mod.Settings.HatchAtBuildingEntrances))
+                foreach(var paint in ParkingMarkPlacement.BuildBayStyle(boundary,lower,upper,markers,!inwardLeft,style,width,closeStart,closeEnd,Mod.Settings.CloseParkingAtBuildingEntrances))
                     if(Valid(paint))output.Add(new MarkCurve(paint,parkingPaint,.1f));
 
                 if ((style == ParkingBayStyle.BoundaryAndTs || style == ParkingBayStyle.CurbDividers) && markers.Count>1 && markers[0].T<=.001f && markers[markers.Count-1].T>=.999f && EntityManager.HasComponent<EdgeLane>(lane))
