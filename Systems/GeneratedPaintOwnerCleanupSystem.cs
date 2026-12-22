@@ -72,7 +72,9 @@ namespace MedianGrassReplacement.Systems
         }
         private void UpdatePerformanceCore()
         {
-            if (Mod.Saving) return;
+            // Do not pause while Mod.Saving: held paint stays alive through the save, and the
+            // game keeps applying tools around the serializer frame. A road removed then would
+            // leave paint with a destroyed Owner for GroundHeightSystem to read.
             if(_paint.IsEmpty){_index.Clear();_initialized=false;return;}
             // Public ECS APIs below join the component types they access.
             _ownerStatus.Clear();

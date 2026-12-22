@@ -17,6 +17,7 @@ try {
  }
  $cleanup=Method GeneratedPaintOwnerCleanupSystem UpdatePerformanceCore
  if(!(Calls $cleanup 'ManagedWorkIndex*' CopyOwner) -or !(Calls $cleanup 'ManagedWorkIndex*' Rotate)){throw 'Cleanup lost affected-owner or fallback work'}
+ if(Calls $cleanup 'Mod' get_Saving){throw 'Owner cleanup pauses while a save is pending; a road removed in that window leaves paint for GroundHeightSystem'}
  $surface=Method GlobalSurfaceMaterialSystem Apply
  if(!(Calls $surface VanillaSurfaceOwnership get_BatchMaterials)){throw 'Rediscovery lost renderer material catalog'}
  $settings=Method SettingsSaveSystem WritePending
