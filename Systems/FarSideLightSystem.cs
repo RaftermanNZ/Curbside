@@ -529,6 +529,7 @@ namespace MedianGrassReplacement.Systems
             _upgrades = GetEntityQuery(ComponentType.ReadOnly<Node>(), ComponentType.ReadOnly<MGRFarSideLights>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Game.Tools.Temp>());
 
             InitializeNativeSignalEvents();
+            InitializeSignalChoices();
         }
 
         protected override void OnGamePreload(Purpose purpose, GameMode mode) { base.OnGamePreload(purpose, mode); _cityStart.Reset(this, () => { _active = false; junctionFootprints.Clear(); sidewalkFootprints.Clear(); ForgetSaveHold(); Restore(); }); }
@@ -545,7 +546,7 @@ namespace MedianGrassReplacement.Systems
 
         private bool Live(Entity e) => EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e) && !EntityManager.HasComponent<Game.Tools.Temp>(e);
 
-        private bool EnabledNode(Entity node) => Live(node) && EntityManager.HasComponent<MGRFarSideLights>(node) && EntityManager.HasComponent<TrafficLights>(node);
+        private bool EnabledNode(Entity node) => Live(node) && EntityManager.HasComponent<MGRFarSideLights>(node) && EntityManager.HasComponent<TrafficLights>(node) && !HidesEverySignal(node);
 
         internal void RecordSnapshot()
         {
@@ -674,7 +675,7 @@ namespace MedianGrassReplacement.Systems
             if(UnityEngine.Time.frameCount<_loadDelayUntil)return;
 
             CurbsideChangePipeline.For(World).Drain(ChangeConsumer.Signals, Requested);
-            if (!_active || (!_initial && Requested.Count == 0 && _moved.Count == 0 && _lamps.Count==0 && _generatedLamps.Count==0 && _hiddenSignals.Count==0 && maintenance.Count==0 && _upgrades.IsEmptyIgnoreFilter)) return;
+            if (!_active || (!_initial && Requested.Count == 0 && _moved.Count == 0 && _lamps.Count==0 && _generatedLamps.Count==0 && _hiddenSignals.Count==0 && maintenance.Count==0 && _upgrades.IsEmptyIgnoreFilter && _hideChoices.IsEmptyIgnoreFilter)) return;
 
             // No jobs are scheduled by this managed path. Actual EntityManager
             // reads join their own producers; do not join every type registered
@@ -682,6 +683,7 @@ namespace MedianGrassReplacement.Systems
             SynchronizeChangedLampStates();
 
             var nodes = _nodeWork; nodes.Clear(); forcedSignalWork.Clear(); foreach (var node in Requested) { nodes.Add(node); forcedSignalWork.Add(node); } Requested.Clear();CurbsideChangePipeline.For(World).Clear(ChangeConsumer.Signals);
+            bool initial = _initial;
             if (_initial) { using (var items = _upgrades.ToEntityArray(Allocator.Temp)) foreach (var node in items) nodes.Add(node); _initial = false; }
 
             GatherNativeSignalEvents(nodes);
@@ -710,50 +712,56 @@ namespace MedianGrassReplacement.Systems
                     }
                 }
             }
+            GatherSignalChoices(nodes, initial, recovery);
             MaintainChangedSignals(nodes,recovery);
 
             foreach (var node in nodes)
-
             {
-
-                if (!EnabledNode(node) || !HasSignalChildren(node))continue;
-                // Native cable registration queues these nodes once it becomes ready.
-                // Keep the existing native assembly intact until every custom span has a continuous cable.
-                if(EntityManager.HasComponent<MGRGardenCitySignals>(node)&&EntityManager.HasComponent<MGRSignalStyle>(node)&&!GardenCityLightPolicy.WireAssemblyReady(EntityManager.GetComponentData<MGRSignalStyle>(node).Value,World.GetOrCreateSystemManaged<SignalWireSystem>().Ready))continue;
-
-                if(UnchangedSignalNode(node, out var networkObservation)){if(signalPresentationChecks.Contains(node))ReviewSignalPresentation(node);continue;}
-                waitingSignalDefinitions.Remove(node);
-                var props=_props;CopySignalChildren(node,props);
-
-                // No ECS writes or job scheduling occurs between the network
-                // comparison above and this read. Consume the local proof now;
-                // it is never retained across PrepareSupports/Move or nodes.
-                var approaches=ReadApproaches(node, networkObservation);
-                var surface=ReadLayoutSurface(node);
-                if(EntityManager.HasComponent<MGRGardenCitySignals>(node))if(GardenCityLightPolicy.TraceEnabled)GardenCityLightPolicy.Trace(node,"custom node processed: approaches="+approaches.Count+" props="+props.Count+" surfaceSamples="+surface.Count);
-
-                if(_reconcileSet.Add(node))_reconcileNodes.Enqueue(node);
-                PrepareSupports(node,approaches,surface);
-                if(deferSignalApplication){NodeDuplicateSignals(node,approaches);EdgeMedianSignalsForApproaches(node,true,approaches);continue;}
-                // Apply physical supports before their head-only phase actors.
-                // A pending/removed support can then keep every follower native
-                // in this same event, regardless of native SubObject ordering.
-                foreach (var prop in props)
-                    if(!_supportLeaders.TryGetValue(prop,out var leader)||leader==prop)
-                        Move(node, prop, approaches, surface);
-                foreach (var prop in _primarySignals)
-                    if(_supportLeaders[prop]!=prop)Move(node, prop, approaches, surface);
-                if(EntityManager.HasComponent<MGRGardenCitySignals>(node))ApplyCrossingPlan(node,approaches);
-                else ApplyPlainCrossingPlan(node,surface);
-                NodeDuplicateSignals(node,approaches);EdgeMedianSignalsForApproaches(node,true,approaches);
-                ApplyWireLamps(node);
-                var wires=World.GetOrCreateSystemManaged<SignalWireSystem>();
-                if(EntityManager.HasComponent<MGRGardenCitySignals>(node)&&EntityManager.HasComponent<MGRSignalStyle>(node)&&GardenCityLightPolicy.IsWireStyle(EntityManager.GetComponentData<MGRSignalStyle>(node).Value))wires.Set(node,_supportPositions,_requiredWireSpans);else wires.Remove(node);
-                UpdateSignLabels(node,approaches);
-                RememberSignalNode(node);
-
+                ReleaseUnchosenSignals(node);
+                bool styled = ApplySignalStyle(node);
+                HideChosenSignals(node);
+                if (styled) RememberSignalNode(node);
             }
+        }
 
+        // True when a full pass ran and the caller should remember its result.
+        private bool ApplySignalStyle(Entity node)
+        {
+            if (!EnabledNode(node) || !HasSignalChildren(node))return false;
+            // Native cable registration queues these nodes once it becomes ready.
+            // Keep the existing native assembly intact until every custom span has a continuous cable.
+            if(EntityManager.HasComponent<MGRGardenCitySignals>(node)&&EntityManager.HasComponent<MGRSignalStyle>(node)&&!GardenCityLightPolicy.WireAssemblyReady(EntityManager.GetComponentData<MGRSignalStyle>(node).Value,World.GetOrCreateSystemManaged<SignalWireSystem>().Ready))return false;
+
+            if(UnchangedSignalNode(node, out var networkObservation)){if(signalPresentationChecks.Contains(node))ReviewSignalPresentation(node);return false;}
+            waitingSignalDefinitions.Remove(node);
+            var props=_props;CopySignalChildren(node,props);
+
+            // No ECS writes or job scheduling occurs between the network
+            // comparison above and this read. Consume the local proof now;
+            // it is never retained across PrepareSupports/Move or nodes.
+            var approaches=ReadApproaches(node, networkObservation);
+            var surface=ReadLayoutSurface(node);
+            if(EntityManager.HasComponent<MGRGardenCitySignals>(node))if(GardenCityLightPolicy.TraceEnabled)GardenCityLightPolicy.Trace(node,"custom node processed: approaches="+approaches.Count+" props="+props.Count+" surfaceSamples="+surface.Count);
+
+            if(_reconcileSet.Add(node))_reconcileNodes.Enqueue(node);
+            PrepareSupports(node,approaches,surface);
+            if(deferSignalApplication){NodeDuplicateSignals(node,approaches);EdgeMedianSignalsForApproaches(node,true,approaches);return false;}
+            // Apply physical supports before their head-only phase actors.
+            // A pending/removed support can then keep every follower native
+            // in this same event, regardless of native SubObject ordering.
+            foreach (var prop in props)
+                if(!_supportLeaders.TryGetValue(prop,out var leader)||leader==prop)
+                    Move(node, prop, approaches, surface);
+            foreach (var prop in _primarySignals)
+                if(_supportLeaders[prop]!=prop)Move(node, prop, approaches, surface);
+            if(EntityManager.HasComponent<MGRGardenCitySignals>(node))ApplyCrossingPlan(node,approaches);
+            else ApplyPlainCrossingPlan(node,surface);
+            NodeDuplicateSignals(node,approaches,true);EdgeMedianSignalsForApproaches(node,true,approaches,true);
+            ApplyWireLamps(node);
+            var wires=World.GetOrCreateSystemManaged<SignalWireSystem>();
+            if(EntityManager.HasComponent<MGRGardenCitySignals>(node)&&EntityManager.HasComponent<MGRSignalStyle>(node)&&GardenCityLightPolicy.IsWireStyle(EntityManager.GetComponentData<MGRSignalStyle>(node).Value))wires.Set(node,_supportPositions,_requiredWireSpans);else wires.Remove(node);
+            UpdateSignLabels(node,approaches);
+            return true;
         }
 
         private void Move(Entity node, Entity prop, IList<FarSideLightPolicy.Approach> approaches, IList<float3> surface)
@@ -765,7 +773,8 @@ namespace MedianGrassReplacement.Systems
 
             if(!EnabledNode(node)||!EntityManager.HasComponent<Owner>(prop)||EntityManager.GetComponentData<Owner>(prop).m_Owner!=node){if(custom&&GardenCityLightPolicy.TraceEnabled)GardenCityLightPolicy.Trace(node,"prop owner differs "+prop);return;}
 
-            if(custom&&_plannedSignals.ContainsKey(prop))ReleaseHiddenSignal(prop);
+            // A light the player hid is styled first, so it still covers its duplicates.
+            if(custom?_plannedSignals.ContainsKey(prop):_choiceHidden.Contains(prop))ReleaseHiddenSignal(prop);
             Entity prefab = EntityManager.GetComponentData<PrefabRef>(prop).m_Prefab;
             if(custom&&GardenCityLightPolicy.TraceEnabled){var p=World.GetOrCreateSystemManaged<PrefabSystem>();string name=p.TryGetPrefab<StaticObjectPrefab>(prefab,out var model)?model.name:prefab.ToString();var light=EntityManager.GetComponentData<ObjectLight>(prop);GardenCityLightPolicy.Trace(node,"signal identity "+prop+" prefab="+name+" vehicleMask="+light.m_GroupMask0+" pedestrianMask="+light.m_GroupMask1);}
 
@@ -1238,7 +1247,7 @@ namespace MedianGrassReplacement.Systems
         }
         private bool EdgeMedianSignals(Entity node,bool apply)
             =>EdgeMedianSignalsForApproaches(node,apply,null);
-        private bool EdgeMedianSignalsForApproaches(Entity node,bool apply,IList<FarSideLightPolicy.Approach> approaches)
+        private bool EdgeMedianSignalsForApproaches(Entity node,bool apply,IList<FarSideLightPolicy.Approach> approaches,bool restyled=false)
         {
             if(!EntityManager.HasComponent<Node>(node)||!EntityManager.HasBuffer<ConnectedEdge>(node))return false;
             // Reconciliation already visits two nodes per second. Defer fresh
@@ -1254,6 +1263,7 @@ namespace MedianGrassReplacement.Systems
                 foreach(var actor in signalEdgeChildren)
                 {
                     if(!Live(actor)||!EntityManager.HasComponent<ObjectLight>(actor)||!EntityManager.HasComponent<PrefabRef>(actor)||!EntityManager.HasComponent<ObjectTransform>(actor)||!EntityManager.HasComponent<Owner>(actor)||EntityManager.GetComponentData<Owner>(actor).m_Owner!=edge)continue;
+                    if(_choiceHidden.Contains(actor))continue;
                     var original=OriginalPrefab(actor);if(!EntityManager.HasComponent<TrafficLightData>(original)||EntityManager.HasComponent<StreetLightData>(original))continue;
                     var point=OriginalTransform(actor).m_Position;float distance=math.distancesq(point.xz,centre.xz);
                     if(distance>2500||distance>=math.distancesq(point.xz,opposite.xz)||math.abs(point.y-centre.y)>2)continue;
@@ -1266,7 +1276,7 @@ namespace MedianGrassReplacement.Systems
                     bool hiddenHere=_hiddenSignals.TryGetValue(actor,out var hiddenNode)&&hiddenNode==node;
                     bool covered=CoveredVehiclePhase(actor,node,approaches,coverage);
                     if(covered&&!_hiddenSignals.ContainsKey(actor)){pending=true;if(apply)HideSignal(actor,node);}
-                    else if(!covered&&hiddenHere){pending=true;if(apply)ReleaseHiddenSignal(actor);}
+                    else if(!covered&&hiddenHere&&(restyled||!_choiceNodes.Contains(node))){pending=true;if(apply)ReleaseHiddenSignal(actor);}
                 }
             }
             return pending;
@@ -1298,7 +1308,7 @@ namespace MedianGrassReplacement.Systems
         }
         private void ReleaseHiddenSignal(Entity prop)
         {
-            if(!_hiddenSignals.Remove(prop))return;MarkSuppressed(prop,false);maintenance.Forget(prop,SignalMaintenanceIndex<Entity>.Hidden);
+            if(!_hiddenSignals.Remove(prop))return;_choiceHidden.Remove(prop);_choicePositions.Remove(prop);MarkSuppressed(prop,false);maintenance.Forget(prop,SignalMaintenanceIndex<Entity>.Hidden);
             if(_suppressedPrefabs.TryGetValue(prop,out var saved))
             {
                 _suppressedPrefabs.Remove(prop);

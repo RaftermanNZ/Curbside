@@ -223,7 +223,9 @@ namespace MedianGrassReplacement.Systems
         private void UpdatePerformanceCore()
         {
 
-            if(Mod.Saving || _previews.IsEmptyIgnoreFilter){_sourceSelections.Clear();return;}
+            // Also runs while a save is pending: a road can be split or replaced
+            // then, and its choices exist only on the preview.
+            if(_previews.IsEmptyIgnoreFilter){_sourceSelections.Clear();return;}
             { CompleteDependency(); Dependency = default; }var sources=_sourceSelections;sources.Clear();
 
             using(var previews=_previews.ToEntityArray(Allocator.Temp)) foreach(var preview in previews)

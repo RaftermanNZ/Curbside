@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Game;
 using Game.Common;
@@ -25,7 +26,9 @@ namespace MedianGrassReplacement.Systems
         private readonly ManagedWorkIndex<Entity,Entity> _index=new ManagedWorkIndex<Entity,Entity>();
         private readonly List<Entity> _work=new List<Entity>(), _audit=new List<Entity>(64);
         private readonly HashSet<Entity> _copiedOwners = new HashSet<Entity>();
-        private bool _initialized;
+        private readonly List<Entity> _lostOwners = new List<Entity>();
+        private bool _initialized, _swept, _reported;
+        private int _edgeOrder, _nodeOrder;
         private GeneratedLaneOwnerHistory _laneOwners;
         internal void Track(Entity entity,Entity owner)
         {
@@ -38,7 +41,7 @@ namespace MedianGrassReplacement.Systems
         }
         internal void Untrack(Entity entity)=>_index.Remove(entity);
         protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose,GameMode mode)
-        {_index.Clear();_work.Clear();_audit.Clear();_copiedOwners.Clear();_initialized=false;base.OnGamePreload(purpose,mode);}
+        {_index.Clear();_work.Clear();_audit.Clear();_copiedOwners.Clear();_lostOwners.Clear();_initialized=false;_swept=false;base.OnGamePreload(purpose,mode);}
         protected override void OnDestroy(){_laneOwners=null;_copiedOwners.Clear();_index.Clear();base.OnDestroy();}
 
         protected override void OnCreate()
@@ -48,7 +51,9 @@ namespace MedianGrassReplacement.Systems
             {
                 All = new[] { ComponentType.ReadOnly<Owner>(), ComponentType.ReadOnly<Lane>() },
                 Any = new[] { ComponentType.ReadOnly<MGRCurbMarking>(), ComponentType.ReadOnly<MGRIntersectionPaint>(),ComponentType.ReadOnly<MGRSignalWire>(),ComponentType.ReadOnly<MGRVisualPowerlineRuntime>() },
-                None = new[] { ComponentType.ReadOnly<Deleted>() }
+                None = new[] { ComponentType.ReadOnly<Deleted>() },
+                // Lines held out of a save file are disabled for a few frames.
+                Options = EntityQueryOptions.IncludeDisabledEntities
             });
             _networkChanges = GetEntityQuery(
                 new EntityQueryDesc
@@ -61,8 +66,6 @@ namespace MedianGrassReplacement.Systems
                     All = new[] { ComponentType.ReadOnly<Node>() },
                     Any = new[] { ComponentType.ReadOnly<Updated>(), ComponentType.ReadOnly<Deleted>() }
                 });
-
-            RequireForUpdate(_networkChanges);
         }
 
         protected override void OnUpdate()
@@ -72,8 +75,16 @@ namespace MedianGrassReplacement.Systems
         }
         private void UpdatePerformanceCore()
         {
-            if (Mod.Saving) return;
-            if(_paint.IsEmpty){_index.Clear();_initialized=false;return;}
+            // Keep working while a save is pending. Paint stays alive through a
+            // save and tools still apply in the frames around the serializer, so
+            // a road removed then would leave paint with a destroyed owner.
+            if(_paint.IsEmpty){_index.Clear();_initialized=false;_swept=false;return;}
+            // The tags show owners changed this frame. An owner destroyed before
+            // this system saw its tag shows only as a changed road/node set, and
+            // terrain-only edits reach GroundHeightSystem without any tag.
+            int edgeOrder=EntityManager.GetComponentOrderVersion<Edge>(), nodeOrder=EntityManager.GetComponentOrderVersion<Node>();
+            bool sweep=!_swept||edgeOrder!=_edgeOrder||nodeOrder!=_nodeOrder;
+            if(!sweep&&_networkChanges.IsEmptyIgnoreFilter)return;
             // Public ECS APIs below join the component types they access.
             _ownerStatus.Clear();
             int removed = 0;
@@ -87,25 +98,50 @@ namespace MedianGrassReplacement.Systems
                 _initialized=true;
             }
             using(var owners=_networkChanges.ToEntityArray(Allocator.Temp)) CollectMaintenanceWork(owners);
+            if(sweep)CollectLostOwners();
+            bool complete=true;
             foreach(var entity in _work)
             {
-                if(!EntityManager.Exists(entity)||EntityManager.HasComponent<Deleted>(entity)){_index.Remove(entity);continue;}
-                if(!EntityManager.HasComponent<Owner>(entity)){_index.Remove(entity);continue;}
-                Entity owner=EntityManager.GetComponentData<Owner>(entity).m_Owner;
-                Track(entity,owner); // Preserve the observed old owner before refreshing the index.
-                if(!_ownerStatus.TryGetValue(owner,out bool retire))
+                // One bad actor must not leave the others in the lane tree.
+                try{if(RetireIfLost(entity)&&removed++<8&&ModDiagnostics.TraceBuffer.Enabled)ModDiagnostics.TraceBuffer.Record("paint.ownerRemoved","paint="+entity);}
+                catch(Exception error)
                 {
-                    bool exists=EntityManager.Exists(owner);
-                    retire=GeneratedPaintOwnerPolicy.Retire(exists,exists&&EntityManager.HasComponent<Deleted>(owner),exists&&EntityManager.HasComponent<PrefabRef>(owner));
-                    _ownerStatus[owner]=retire;
+                    complete=false;
+                    if(!_reported){_reported=true;Mod.Log.Warn(error,"Could not retire generated paint "+entity+"; it will be retried.");}
                 }
-                if(!retire)continue;
-                GeneratedVisualLifecycle.Retire(World,entity);
-                if(removed<8&&ModDiagnostics.TraceBuffer.Enabled)ModDiagnostics.TraceBuffer.Record("paint.ownerRemoved","paint="+entity+" owner="+owner);
-                removed++;
             }
+            // Record the sweep only when it finished, so a failure is retried.
+            if(sweep&&complete){_edgeOrder=edgeOrder;_nodeOrder=nodeOrder;_swept=true;}
+            else if(!complete)_swept=false;
             _ownerStatus.Clear();
             if (removed > 0) Mod.Log.Info("Retired " + removed + " generated paint lanes before ground-height update: road/node owner removed or unavailable.");
+        }
+
+        private bool RetireIfLost(Entity entity)
+        {
+            if(!EntityManager.Exists(entity)||EntityManager.HasComponent<Deleted>(entity)||!EntityManager.HasComponent<Owner>(entity)){_index.Remove(entity);return false;}
+            Entity owner=EntityManager.GetComponentData<Owner>(entity).m_Owner;
+            Track(entity,owner); // Preserve the observed old owner before refreshing the index.
+            if(!_ownerStatus.TryGetValue(owner,out bool retire))
+            {
+                bool exists=EntityManager.Exists(owner);
+                retire=GeneratedPaintOwnerPolicy.Retire(exists,exists&&EntityManager.HasComponent<Deleted>(owner),exists&&EntityManager.HasComponent<PrefabRef>(owner));
+                _ownerStatus[owner]=retire;
+            }
+            if(!retire)return false;
+            GeneratedVisualLifecycle.Retire(World,entity);
+            return true;
+        }
+
+        // One lookup per distinct owner, not per line. The main loop re-reads
+        // each actor's current owner before retiring anything.
+        private void CollectLostOwners()
+        {
+            _lostOwners.Clear();
+            foreach(var owner in _index.Owners)
+                if(!_copiedOwners.Contains(owner)&&!EntityManager.HasComponent<PrefabRef>(owner))_lostOwners.Add(owner);
+            foreach(var owner in _lostOwners)_index.CopyOwner(owner,_work);
+            _lostOwners.Clear();
         }
 
         internal void CollectMaintenanceWork(NativeArray<Entity> owners)

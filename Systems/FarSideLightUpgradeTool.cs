@@ -151,6 +151,8 @@ namespace MedianGrassReplacement.Systems
                 {if(!EntityManager.HasComponent<MGRGardenCitySignals>(node))EntityManager.AddComponent<MGRGardenCitySignals>(node);var style=new MGRSignalStyle{Value=GardenCityLightPolicy.Style(_selected.name)};if(EntityManager.HasComponent<MGRSignalStyle>(node))EntityManager.SetComponentData(node,style);else EntityManager.AddComponentData(node,style);}
 
             }
+            // Placing or removing lights starts from visible ones.
+            World.GetOrCreateSystemManaged<FarSideLightSystem>().SetEverySignalHidden(node,false);
             if(remove) { if(EntityManager.HasComponent<MGRGardenCitySignals>(node))EntityManager.RemoveComponent<MGRGardenCitySignals>(node); if(EntityManager.HasComponent<MGRSignalStyle>(node))EntityManager.RemoveComponent<MGRSignalStyle>(node); }
             bool has=EntityManager.HasComponent<MGRFarSideLights>(node);
 

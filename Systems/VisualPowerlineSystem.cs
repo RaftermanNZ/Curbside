@@ -526,6 +526,31 @@ namespace MedianGrassReplacement.Systems
 
         }
 
+        private bool _savePaused;
+        private void GatherChangedRoads()
+        {
+            try
+
+            {
+
+                if(!_initial) _roads.SetChangedVersionFilter(PowerlineGeometryChanges);
+
+                using(var roads=_roads.ToEntityArray(Allocator.Temp)) foreach(var road in roads) EnqueueRoad(road);
+
+                if(!_initial)
+
+                {
+
+                    _roads.SetChangedVersionFilter(ComponentType.ReadOnly<Edge>());
+
+                    using(var roads=_roads.ToEntityArray(Allocator.Temp)) foreach(var road in roads) EnqueueRoad(road);
+
+                }
+
+            }
+
+            finally {_roads.ResetFilter();}
+        }
         private void RemoveRoad(Entity road,bool explicitRemoval=false)
 
         {
@@ -841,7 +866,14 @@ namespace MedianGrassReplacement.Systems
         private void UpdatePerformanceCore()
         {
 
-            if(!_active||Mod.Saving) return;
+            if(Mod.Saving)
+            {
+                // Change filters only cover this system's last run, so roads
+                // reshaped during a save have to be noted now.
+                if(_active&&!_initial&&_visuals.Count!=0) GatherChangedRoads();
+                _savePaused=true;return;
+            }
+            if(!_active) return;
             if(UnityEngine.Time.frameCount<_loadDelayUntil) return;
             if(_rebuildAfterSave){_rebuildAfterSave=false;Clear();}
             if(_pending.Count==0&&_visuals.Count==0&&_joins.Count==0&&_orphans.Count==0&&_dirtyNodes.Count==0&&_roads.IsEmptyIgnoreFilter)return;
@@ -866,29 +898,15 @@ namespace MedianGrassReplacement.Systems
 
                 if(spacing!=_spacing || minimum!=_minimumGap || corner!=_cornerSetback || height!=_preferredHeight) {Clear();_pole=Entity.Null;_attachments=null;_assetsUnavailable=false;_spacing=spacing;_minimumGap=minimum;_cornerSetback=corner;_preferredHeight=height;}
 
+                // Roads removed during a save no longer carry the Deleted tag.
+                if(_savePaused)
+                {
+                    _savePaused=false;
+                    foreach(var road in new List<Entity>(_visuals.Keys)) if(!EntityManager.Exists(road)||EntityManager.HasComponent<Deleted>(road)) {_junctionScope.ForgetRoad(road);RemoveRoad(road);}
+                }
                 using(var gone=_deleted.ToEntityArray(Allocator.Temp)) foreach(var road in gone) { _junctionScope.ForgetRoad(road); RemoveRoad(road); }
 
-                try
-
-                {
-
-                    if(!_initial) _roads.SetChangedVersionFilter(PowerlineGeometryChanges);
-
-                    using(var roads=_roads.ToEntityArray(Allocator.Temp)) foreach(var road in roads) EnqueueRoad(road);
-
-                    if(!_initial)
-
-                    {
-
-                        _roads.SetChangedVersionFilter(ComponentType.ReadOnly<Edge>());
-
-                        using(var roads=_roads.ToEntityArray(Allocator.Temp)) foreach(var road in roads) EnqueueRoad(road);
-
-                    }
-
-                }
-
-                finally {_roads.ResetFilter();}
+                GatherChangedRoads();
 
                 _initial=false;
 

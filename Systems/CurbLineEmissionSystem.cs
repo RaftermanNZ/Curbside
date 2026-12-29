@@ -343,6 +343,7 @@ namespace MedianGrassReplacement.Systems
 
         internal static void QueueRoad(Entity road) { _externalDirtyRoads.Add(road); }
 
+        private EntityQuery _savedEdits;
         private static bool _manualRefresh;
 
         internal static void RequestManualRefresh() { _manualRefresh = true; }
@@ -522,6 +523,7 @@ namespace MedianGrassReplacement.Systems
             var none = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Game.Tools.Temp>() };
 
             _roads = GetEntityQuery(new EntityQueryDesc { All = all, None = none });
+            _savedEdits = GetEntityQuery(new EntityQueryDesc { All = all, Any = new[] { ComponentType.ReadOnly<Updated>() }, None = none });
 
             _changedRoads = GetEntityQuery(new EntityQueryDesc { All = all, None = none });
 
@@ -610,7 +612,14 @@ namespace MedianGrassReplacement.Systems
 
         {
 
-            if(Mod.Saving) return;
+            if(Mod.Saving)
+            {
+                // Change filters only cover this system's last run. Queue roads
+                // edited during a save now; they are repainted when it ends.
+                if(_active&&!_initial&&!_savedEdits.IsEmptyIgnoreFilter)
+                    using(var roads=_savedEdits.ToEntityArray(Allocator.Temp))foreach(var road in roads)QueueRoad(road);
+                return;
+            }
 
             if (_manualRefresh && _active)
 

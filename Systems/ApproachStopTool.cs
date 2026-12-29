@@ -180,7 +180,7 @@ namespace MedianGrassReplacement.Systems
                     if (!selectedApproach && !allWay) continue;
                     var choices = EntityManager.GetBuffer<MGRStopApproach>(node);
                     for (int i = choices.Length - 1; i >= 0; i--)
-                        if (ApproachStopSystem.MatchApproach(EntityManager, node, choices[i].Outward) == entry.m_Edge)
+                        if (!SignalHidePolicy.Owns(choices[i].Stop) && ApproachStopSystem.MatchApproach(EntityManager, node, choices[i].Outward) == entry.m_Edge)
                             choices.RemoveAt(i);
                     choices.Add(new MGRStopApproach { Outward = direction,
                         Stop = (byte)(selectedApproach ? (remove ? 0 : Yield ? 2 : 1) : 1) });

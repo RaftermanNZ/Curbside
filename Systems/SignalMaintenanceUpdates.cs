@@ -40,7 +40,7 @@ namespace MedianGrassReplacement.Systems
             if ((entry.Kinds & SignalMaintenanceIndex<Entity>.Hidden) != 0 && _hiddenSignals.ContainsKey(entry.Actor))
             {
                 bool signal=_suppressedPrefabs.TryGetValue(entry.Actor,out var source)&&EntityManager.HasComponent<TrafficLightData>(source.Original)&&!EntityManager.HasComponent<StreetLightData>(source.Original);
-                if (!live || !OwnsSuppressedActor(entry.Actor,entry.Node) || !SignalMaintenancePolicy.KeepSuppressed(state,signal)) ReleaseHiddenSignal(entry.Actor);
+                if (!live || !OwnsSuppressedActor(entry.Actor,entry.Node) || !(_choiceHidden.Contains(entry.Actor) ? HasSignalChoice(entry.Node) : SignalMaintenancePolicy.KeepSuppressed(state,signal))) ReleaseHiddenSignal(entry.Actor);
                 else if (_suppressedPrefabs.TryGetValue(entry.Actor, out var suppressed) &&
                     (!EntityManager.HasComponent<PrefabRef>(entry.Actor) || EntityManager.GetComponentData<PrefabRef>(entry.Actor).m_Prefab != suppressed.Applied))
                 { ReleaseHiddenSignal(entry.Actor); work.Add(entry.Node); }
@@ -114,12 +114,12 @@ namespace MedianGrassReplacement.Systems
             if (signalRoutesReady) signalTicketRoutes.Collect(actor, nodes);
             if (!EntityManager.HasComponent<Owner>(actor)) return;
             var owner = EntityManager.GetComponentData<Owner>(actor).m_Owner;
-            if (EnabledNode(owner)) {signalPresentationChecks.Add(owner);nodes.Add(owner);}
+            if (EnabledNode(owner) || HasSignalChoice(owner)) {signalPresentationChecks.Add(owner);nodes.Add(owner);}
             else if (EntityManager.HasComponent<Edge>(owner))
             {
                 var edge = EntityManager.GetComponentData<Edge>(owner);
-                if (EnabledNode(edge.m_Start) && RoadSignalEventRelevant(actor, edge.m_Start, edge.m_End)) {signalPresentationChecks.Add(edge.m_Start);nodes.Add(edge.m_Start);}
-                if (EnabledNode(edge.m_End) && RoadSignalEventRelevant(actor, edge.m_End, edge.m_Start)) {signalPresentationChecks.Add(edge.m_End);nodes.Add(edge.m_End);}
+                if ((EnabledNode(edge.m_Start) || HasSignalChoice(edge.m_Start)) && RoadSignalEventRelevant(actor, edge.m_Start, edge.m_End)) {signalPresentationChecks.Add(edge.m_Start);nodes.Add(edge.m_Start);}
+                if ((EnabledNode(edge.m_End) || HasSignalChoice(edge.m_End)) && RoadSignalEventRelevant(actor, edge.m_End, edge.m_Start)) {signalPresentationChecks.Add(edge.m_End);nodes.Add(edge.m_End);}
             }
         }
     }

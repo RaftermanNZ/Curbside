@@ -37,17 +37,19 @@ namespace MedianGrassReplacement.Systems
     }
     public partial class FarSideLightSystem
     {
-        private void NodeDuplicateSignals(Entity node,IList<FarSideLightPolicy.Approach> approaches)
+        private void NodeDuplicateSignals(Entity node,IList<FarSideLightPolicy.Approach> approaches,bool restyled=false)
         {
             if(!EnabledNode(node)||!HasSignalChildren(node))return;
             var coverage=ReadSignalCoverage(node,approaches);
             CopySignalChildren(node,signalDuplicateChildren);
             foreach(var actor in signalDuplicateChildren)
             {
-                if(!SignalProp(actor,node)||_moved.ContainsKey(actor)||_plannedSignals.ContainsKey(actor))continue;
+                if(!SignalProp(actor,node)||_moved.ContainsKey(actor)||_plannedSignals.ContainsKey(actor)||_choiceHidden.Contains(actor))continue;
                 bool hiddenHere=_hiddenSignals.TryGetValue(actor,out var hidden)&&hidden==node;
                 bool covered=CoveredVehiclePhase(actor,node,approaches,coverage);
-                if(covered)HideSignal(actor,node);else if(hiddenHere)ReleaseHiddenSignal(actor);
+                if(covered)HideSignal(actor,node);
+                // Outside a full pass a light the player hid no longer counts as cover.
+                else if(hiddenHere&&(restyled||!_choiceNodes.Contains(node)))ReleaseHiddenSignal(actor);
             }
         }
     }

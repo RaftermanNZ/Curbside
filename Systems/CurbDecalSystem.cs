@@ -202,6 +202,7 @@ namespace MedianGrassReplacement.Systems
 
         private static void Destroy(RoadVisual visual) { if (visual?.Root != null) { visual.Root.SetActive(false); UnityEngine.Object.Destroy(visual.Root); } }
 
+        private bool _savePaused;
         private void CancelBuild() { if (_build != null) Destroy(_build.Visual); _build = null; }
 
         private void Remove(Entity road) { if (_visuals.TryGetValue(road, out var v)) { Destroy(v); _total -= v.Count; _visuals.Remove(road); } }
@@ -217,7 +218,7 @@ namespace MedianGrassReplacement.Systems
 
         {
 
-            if (Mod.Saving) return;
+            if (Mod.Saving) { _savePaused = true; return; }
 
             if (!_active || Mod.Settings == null) return;
 
@@ -227,6 +228,13 @@ namespace MedianGrassReplacement.Systems
 
             if (!_enabled || _material == null) return;
 
+            // Roads removed during a save no longer carry the Deleted tag.
+            if (_savePaused)
+            {
+                _savePaused = false;
+                foreach (var road in new List<Entity>(_visuals.Keys)) if (!Live(road)) Remove(road);
+                if (_build != null && !Live(_build.Road)) CancelBuild();
+            }
             using (var items = _deleted.ToEntityArray(Allocator.Temp)) foreach (var road in items) { Remove(road); if (_build?.Road == road) CancelBuild(); }
 
             if (_initial) { using (var items = _roads.ToEntityArray(Allocator.Temp)) foreach (var road in items) EnqueueRoad(road); _initial = false; }

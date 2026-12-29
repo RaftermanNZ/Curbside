@@ -63,6 +63,6 @@ namespace MedianGrassReplacement.Systems
                 }
             }
         }
-        private void ClearLampTracking(){lampRoadStates.Clear();lampRoadOwners.Clear();lampNetworks.Clear();lampStateNodes.Clear();lampRoadVersion=0;_nextLampState=0;}
+        private void ClearLampTracking(){ClearSignalChoiceTracking();lampRoadStates.Clear();lampRoadOwners.Clear();lampNetworks.Clear();lampStateNodes.Clear();lampRoadVersion=0;_nextLampState=0;}
     }
 }

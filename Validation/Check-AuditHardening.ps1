@@ -4,10 +4,8 @@ Add-Type -Path (Join-Path $env:LOCALAPPDATA 'Programs/ILSpy/Mono.Cecil.dll')
 $assembly=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path -LiteralPath $Dll))
 try{
  $types=$assembly.MainModule.Types
- $clone=($types|Where-Object Name -eq YellowPaintDefinitionSystem).Methods|Where-Object Name -eq Clone
- $remove=@($clone.Body.Instructions|Where-Object {$_.Operand -is [Mono.Cecil.GenericInstanceMethod] -and $_.Operand.Name -eq 'Remove' -and $_.Operand.GenericArguments[0].Name -eq 'ObsoleteIdentifiers'})
- $add=$clone.Body.Instructions|Where-Object {$_.Operand -is [Mono.Cecil.MethodReference] -and $_.Operand.Name -eq 'AddPrefab'}|Select-Object -Last 1
- if($remove.Count -ne 1 -or $remove[0].Offset -ge $add.Offset){throw 'Private clone identifiers not stripped before registration'}
+ $palette=$types|Where-Object Name -eq YellowPaintDefinitionSystem
+ if($palette.Methods|Where-Object HasBody|ForEach-Object {$_.Body.Instructions}|Where-Object {$_.Operand -is [Mono.Cecil.MethodReference] -and $_.Operand.Name -eq 'AddPrefab'}){throw 'Line definitions registered in Modification5 are never initialized and crash when placed'}
  $recover=($types|Where-Object Name -eq SaveRecoverySystem).Methods|Where-Object Name -eq OnUpdate
  if($recover.Body.Instructions|Where-Object {$_.Operand -is [Mono.Cecil.MethodReference] -and $_.Operand.DeclaringType.FullName -match 'Stopwatch|UnityEngine.Time|DateTime'}){throw 'Save recovery must not use a timeout'}
  $observe=($types|Where-Object Name -eq SaveRecoverySystem).Methods|Where-Object Name -eq Observe

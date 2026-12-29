@@ -34,14 +34,39 @@ namespace MedianGrassReplacement.Systems
     }
     public partial class CurbLineEmissionSystem
     {
-        private bool BuildingAccess(Entity entity,bool commercialOnly=false)
+        private bool BuildingAccess(Entity lane,bool commercialOnly=false)
         {
-            for(int i=0;i<8&&EntityManager.Exists(entity);i++)
+            var building=ServedBuilding(lane);
+            return building!=Entity.Null&&(!commercialOnly||EntityManager.HasComponent<Game.Buildings.CommercialProperty>(building));
+        }
+        // The road edge owns the lanes that cross its parking strip, so their Owner never
+        // reaches a building. The far end of such a lane names the building's own net edge,
+        // which joins the road through one of the road's connected nodes.
+        private Entity ServedBuilding(Entity lane)
+        {
+            if(!EntityManager.Exists(lane)||EntityManager.HasComponent<Deleted>(lane)||!EntityManager.HasComponent<Game.Net.CarLane>(lane)||!EntityManager.HasComponent<Game.Net.Lane>(lane)||!EntityManager.HasComponent<Owner>(lane))return Entity.Null;
+            if((EntityManager.GetComponentData<Game.Net.CarLane>(lane).m_Flags&Game.Net.CarLaneFlags.SideConnection)==0)return Entity.Null;
+            var road=EntityManager.GetComponentData<Owner>(lane).m_Owner;if(!EntityManager.Exists(road)||!EntityManager.HasBuffer<ConnectedNode>(road))return Entity.Null;
+            var ends=EntityManager.GetComponentData<Game.Net.Lane>(lane);
+            foreach(var connected in EntityManager.GetBuffer<ConnectedNode>(road,true))
             {
-                if(EntityManager.HasComponent<Game.Buildings.Building>(entity))return !commercialOnly||EntityManager.HasComponent<Game.Buildings.CommercialProperty>(entity);
-                if(!EntityManager.HasComponent<Owner>(entity))return false;
-                var parent=EntityManager.GetComponentData<Owner>(entity).m_Owner;if(parent==entity)return false;entity=parent;
-            }return false;
+                if(!EntityManager.Exists(connected.m_Node)||!EntityManager.HasBuffer<ConnectedEdge>(connected.m_Node))continue;
+                foreach(var entry in EntityManager.GetBuffer<ConnectedEdge>(connected.m_Node,true))
+                {
+                    if(entry.m_Edge==road)continue;
+                    var key=new Game.Pathfind.PathNode(entry.m_Edge,(ushort)0);
+                    if(ends.m_StartNode.OwnerEquals(key)||ends.m_EndNode.OwnerEquals(key))return OwningBuilding(entry.m_Edge);
+                }
+            }return Entity.Null;
+        }
+        private Entity OwningBuilding(Entity entity)
+        {
+            for(int i=0;i<8&&EntityManager.Exists(entity)&&!EntityManager.HasComponent<Deleted>(entity);i++)
+            {
+                if(EntityManager.HasComponent<Game.Buildings.Building>(entity))return entity;
+                if(!EntityManager.HasComponent<Owner>(entity))return Entity.Null;
+                var parent=EntityManager.GetComponentData<Owner>(entity).m_Owner;if(parent==entity)return Entity.Null;entity=parent;
+            }return Entity.Null;
         }
         private bool AccessBlocked(Entity lane,float lower,float upper,bool commercialOnly=false)
         {
@@ -51,15 +76,14 @@ namespace MedianGrassReplacement.Systems
         }
         private bool ParkingPaintAvailable(Entity road,Entity lane,Bezier4x3 path,float lower,float upper,bool usable,float first,float last)
         {
-            bool access=AccessBlocked(lane,lower,upper);
-            if(access)
-            {
-                bool hatched=false;
-                if(Mod.Settings.HatchAtBuildingEntrances&&AccessBlocked(lane,lower,upper,true)&&EntityManager.HasComponent<MGRParkingHatching>(road))
-                {bool left=RoadSideUpgrades.IsLeft(EntityManager,road,MathUtils.Position(path,.5f));hatched=(EntityManager.GetComponentData<MGRParkingHatching>(road).Sides&RoadSideUpgrades.SideMask(left))!=0;}
-                return !Mod.Settings.CloseParkingAtBuildingEntrances&&!hatched;
-            }
             if(!ParkingBlocked(lane,lower,upper))return true;
+            if(Mod.Settings.CloseParkingAtBuildingEntrances&&AccessBlocked(lane,lower,upper))return false;
+            if(Mod.Settings.HatchAtBuildingEntrances&&EntityManager.HasComponent<MGRParkingHatching>(road))
+            {
+                bool left=RoadSideUpgrades.IsLeft(EntityManager,road,MathUtils.Position(path,.5f));
+                if((EntityManager.GetComponentData<MGRParkingHatching>(road).Sides&RoadSideUpgrades.SideMask(left))!=0&&AccessBlocked(lane,lower,upper,true))return false;
+            }
+            // Other entrances keep the ordinary setback rule.
             return usable&&lower>=first&&upper<=last;
         }
         internal List<Bezier4x3> ParkingHatchPlan(Entity road,bool left)
@@ -82,12 +106,13 @@ namespace MedianGrassReplacement.Systems
                 bool usable=ParkingSetback.TryLimits(curve.m_Bezier,lower,upper,nearStart,nearEnd,Mod.Settings.ParkingIntersectionSetback,out float first,out float last);
                 // Exact setback length, independent of the native bay grid.
                 // Native parking availability is unchanged; paint is never cut to fit hatches.
+                // Entrances inside the setback count: they are the lanes that natively exclude parking there.
                 if(usable&&Mod.Settings.ParkingIntersectionSetback>0)
                 {
                     if(EntityManager.HasBuffer<LaneOverlap>(lane))foreach(var overlap in EntityManager.GetBuffer<LaneOverlap>(lane,true))
                     {
                         var other=overlap.m_Other;
-                        if(!EntityManager.Exists(other)||EntityManager.HasComponent<Deleted>(other)||BuildingAccess(other)||(!EntityManager.HasComponent<Game.Net.CarLane>(other)&&!EntityManager.HasComponent<Game.Net.TrackLane>(other)))continue;
+                        if(!EntityManager.Exists(other)||EntityManager.HasComponent<Deleted>(other)||(!EntityManager.HasComponent<Game.Net.CarLane>(other)&&!EntityManager.HasComponent<Game.Net.TrackLane>(other)))continue;
                         float a=math.max(lower,overlap.m_ThisStart/255f),b=math.min(upper,overlap.m_ThisEnd/255f);
                         if(nearStart&&math.min(first,b)>a)ranges.Add(new float2(a,math.min(first,b)));
                         if(nearEnd&&b>math.max(last,a))ranges.Add(new float2(math.max(last,a),b));

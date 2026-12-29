@@ -58,6 +58,8 @@ namespace MedianGrassReplacement.Systems
             new Entry(RoadFeatureInspector.AssetName,"Inspect road","Markings","InspectRoad.svg","Hover to see applied Curbside tools."),
             new Entry(NodeLineUpgradeTool.EdgeAssetName,"Junction edge lines","Markings","JunctionEdges.svg","One junction. Connects road edge lines at their curb offset, including over hidden native junction paint. Right-click removes junction edge paint, including native lines."),
             new Entry(SegmentUpgradePolicy.Native,"Hide vanilla lines","Visibility","HideNativeLines.svg","Section or selected node. Hides native road-line paint while keeping Curbside additions, crossings and stop bars. Right-click restores native paint."),
+            new Entry(SignalVisibilityTool.AllAsset,"Hide all traffic lights","Visibility","HideTrafficLights.svg","One junction. Hides every traffic light model; signals keep controlling traffic and pedestrians. Right-click shows them again."),
+            new Entry(SignalVisibilityTool.OneAsset,"Hide one traffic light","Visibility","HideOneTrafficLight.svg","The traffic light nearest the cursor, with any others on the same pole. Signals keep controlling traffic. Right-click shows it again."),
             new Entry(CenterlineUpgradePolicy.WhiteSingle,"White line","Markings","CenterSingleWhite.svg","Hover the center, either edge or lane dividers to select it. Works on sections and supported junction/transition paths. Click adds; right-click removes only the highlighted line category, including native paint."),
             new Entry(CenterlineUpgradePolicy.WhiteDouble,"Double white line","Markings","CenterDoubleWhite.svg","Hover the center, either edge or lane dividers to select it. Works on sections and supported junction/transition paths. Click adds; right-click removes only the highlighted line category, including native paint."),
             new Entry(CenterlineUpgradePolicy.YellowSingle,"Yellow line","Markings","CenterSingle.svg","Hover the center, either edge or lane dividers to select it. Works on sections and supported junction/transition paths. Click adds; right-click removes only the highlighted line category, including native paint."),
@@ -279,6 +281,8 @@ namespace MedianGrassReplacement.Systems
                 tool = World.GetOrCreateSystemManaged<ApproachStopTool>();
             else if (name == FarSideLightUpgradeTool.AssetName || GardenCityLightPolicy.IsAsset(name))
                 tool = World.GetOrCreateSystemManaged<FarSideLightUpgradeTool>();
+            else if (SignalVisibilityTool.IsAsset(name))
+                tool = World.GetOrCreateSystemManaged<SignalVisibilityTool>();
             else if (name == NodeLineUpgradeTool.AssetName || name == NodeLineUpgradeTool.EdgeAssetName)
                 tool = World.GetOrCreateSystemManaged<NodeLineUpgradeTool>();
             else tool = World.GetOrCreateSystemManaged<DecalUpgradeTool>();
