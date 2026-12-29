@@ -56,10 +56,10 @@ namespace MedianGrassReplacement.Systems
                     if(nodeEdge==0&&em.HasComponent<MGRJunctionEdgeLines>(node))lines.Add("Junction edge lines"+suffix);
                     if(em.HasComponent<MGRNodeStreetLighting>(node))lines.Add((em.GetComponentData<MGRNodeStreetLighting>(node).Value==2?"Remove street lights":"Add street lights")+suffix);
                     if(em.HasComponent<MGRFarSideLights>(node))lines.Add("Far-side traffic lights"+suffix);
-                    if(em.HasComponent<TrafficLights>(node)&&FarSideLightSystem.HidesSignals(em,node,out bool allLights))lines.Add((allLights?"Hide all traffic lights":"Hide one traffic light")+suffix);
+                    if(StopLineVisibility.Hides(em,node,road)){StopLineVisibility.HasChoice(em,node,out bool everyLine);lines.Add((everyLine?"Hide all stop lines":"Hide one stop line")+suffix);}
                     if(em.HasComponent<MGRCrosswalkRoadStyle>(road)&&em.GetComponentData<MGRCrosswalkRoadStyle>(road).TryGet(start,out bool line)&&line)lines.Add("Lined crosswalk"+suffix);
                     if(em.HasComponent<MGRInvisibleCrosswalkStyle>(road)&&em.GetComponentData<MGRInvisibleCrosswalkStyle>(road).Has(start))lines.Add("Invisible crosswalk"+suffix);
-                    if(em.HasBuffer<MGRStopApproach>(node)){var direction=ApproachStopSystem.Away(em,road,node);foreach(var choice in em.GetBuffer<MGRStopApproach>(node,true))if(!SignalHidePolicy.Owns(choice.Stop)&&CrosswalkIntentPolicy.Score(direction,choice.Outward)>.85f){if(choice.Stop==1)lines.Add("Stop"+suffix);else if(choice.Stop==2)lines.Add("Yield"+suffix);break;}}
+                    if(em.HasBuffer<MGRStopApproach>(node)){var direction=ApproachStopSystem.Away(em,road,node);foreach(var choice in em.GetBuffer<MGRStopApproach>(node,true))if(!StopLineHidePolicy.Owns(choice.Stop)&&CrosswalkIntentPolicy.Score(direction,choice.Outward)>.85f){if(choice.Stop==1)lines.Add("Stop"+suffix);else if(choice.Stop==2)lines.Add("Yield"+suffix);break;}}
                 }
             }
             return lines.Count==0?"No Curbside tools applied.":string.Join("\n",lines);

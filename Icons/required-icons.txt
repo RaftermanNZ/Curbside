@@ -55,5 +55,5 @@ YellowDashLong.svg
 YellowDashShort.svg
 YellowDashStandard.svg
 YellowEdges.svg
-HideOneTrafficLight.svg
-HideTrafficLights.svg
+HideOneStopLine.svg
+HideStopLines.svg

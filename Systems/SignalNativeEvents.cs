@@ -42,8 +42,8 @@ namespace MedianGrassReplacement.Systems
             using(var changed=nativeSignalRoads.ToEntityArray(Allocator.Temp))foreach(var road in changed)
             {
                 nativeRoadEvents++;var edge=EntityManager.GetComponentData<Edge>(road);
-                if(EnabledNode(edge.m_Start)||HasSignalChoice(edge.m_Start))nodes.Add(edge.m_Start);
-                if(EnabledNode(edge.m_End)||HasSignalChoice(edge.m_End))nodes.Add(edge.m_End);
+                if(EnabledNode(edge.m_Start))nodes.Add(edge.m_Start);
+                if(EnabledNode(edge.m_End))nodes.Add(edge.m_End);
             }
             using(var changed=nativeSignalActors.ToEntityArray(Allocator.Temp))foreach(var actor in changed)
             {

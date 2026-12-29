@@ -118,6 +118,7 @@ namespace MedianGrassReplacement.Systems
 
             _changedNodes.SetChangedVersionFilter(new[] { ComponentType.ReadOnly<ConnectedEdge>(), ComponentType.ReadOnly<Game.Net.SubLane>() });
             CreateHiddenOwnerQueries();
+            InitializeStopLines();
 
         }
 
@@ -217,7 +218,7 @@ namespace MedianGrassReplacement.Systems
 
             var owner = EntityManager.GetComponentData<Owner>(line).m_Owner;
 
-            if (!EntityManager.HasComponent<Game.Net.Node>(owner)) return false;
+            if (!EntityManager.HasComponent<Game.Net.Node>(owner)) return HidesStopLine(owner, line);
 
             // Native secondary semantics protect modded stop bars too; display names are not ownership.
             if (World.GetOrCreateSystemManaged<CurbLineEmissionSystem>().IsStopDefinition(EntityManager.GetComponentData<PrefabRef>(line).m_Prefab)) return false;
@@ -447,6 +448,7 @@ namespace MedianGrassReplacement.Systems
             if (Mod.Saving)
             {
                 if (_active) GeneratedVisualSaveSystem.RehideWhileSaving(World, _revealedHidden, line => _externalPaint.Contains(EntityManager, line));
+                _savePaused = true;
                 return;
             }
 
@@ -479,6 +481,7 @@ namespace MedianGrassReplacement.Systems
             if(World.GetExistingSystemManaged<CurbLineEmissionSystem>()?.UsesMarkingSpecificChanges != true)
                 using (var nodes = _changedNodes.ToEntityArray(Allocator.Temp)) foreach (var node in nodes) _nodeWork.Add(node);
 
+            AddStopLineWork();
             bool nodeChange = _nodeWork.Count > 0;
 
             _lines.ResetFilter();

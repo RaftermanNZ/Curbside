@@ -68,6 +68,9 @@ namespace MedianGrassReplacement.Systems
 
             internal Entity Prefab;
 
+            // The player hid this stop line. Other lines still end where it is.
+            internal bool Hidden;
+
             internal bool AtStart;
 
             internal float Reach;
@@ -2475,6 +2478,7 @@ namespace MedianGrassReplacement.Systems
 
             float reach = math.max(12f, math.distance(geometry.m_Start.m_Left.a.xz, geometry.m_Start.m_Right.a.xz) * 1.5f);
 
+            bool startHidden = StopLineVisibility.Hides(EntityManager, edge.m_Start, road), endHidden = StopLineVisibility.Hides(EntityManager, edge.m_End, road);
             var seen = new HashSet<Entity>();
 
             foreach (var owner in new[] { road, edge.m_Start, edge.m_End })
@@ -2517,7 +2521,7 @@ namespace MedianGrassReplacement.Systems
 
                         || math.abs(midpoint.y - endpoint.y) > 1f || math.dot(midpoint.xz - endpoint.xz, inward) < -1f) continue;
 
-                    result.Add(new StopMark { Curve = curve, Prefab = prefab, AtStart = atStart, Reach = reach });
+                    result.Add(new StopMark { Curve = curve, Prefab = prefab, AtStart = atStart, Reach = reach, Hidden = owner == road && (atStart ? startHidden : endHidden) });
 
                 }
 
@@ -2584,7 +2588,7 @@ namespace MedianGrassReplacement.Systems
 
                 {
 
-                    if (stop.AtStart != (side == 0) || !StopLinePlacement.TryIntersect(line, stop.Curve, out float cut, out var hit)
+                    if (stop.Hidden || stop.AtStart != (side == 0) || !StopLinePlacement.TryIntersect(line, stop.Curve, out float cut, out var hit)
 
                         || math.distance(hit.xz, MathUtils.Position(line, limit).xz) > 0.05f
 

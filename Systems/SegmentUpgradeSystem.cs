@@ -82,6 +82,11 @@ namespace MedianGrassReplacement.Systems
             // Reset is an idempotent action, not an upgrade with an inverse.
             if(remove){UpgradeFeedback.Report(asset,"Click to restore defaults. Reset actions have no right-click inverse.");return;}
             if(asset==SegmentUpgradePolicy.ResetLines||asset==SegmentUpgradePolicy.ResetAll){Remove<MGRCenterlineStyle>(road);Remove<MGRSectionEdges>(road);Remove<MGREdgePaint>(road);Remove<MGRLaneDivider>(road);if(EntityManager.HasBuffer<MGRIndividualDivider>(road))EntityManager.RemoveComponent<MGRIndividualDivider>(road);Remove<MGRHideCenterline>(road);Remove<MGRSegmentLineVisibility>(road);}
+            if((asset==SegmentUpgradePolicy.ResetLines||asset==SegmentUpgradePolicy.ResetAll)&&EntityManager.HasComponent<Edge>(road))
+            {
+                var ends=EntityManager.GetComponentData<Edge>(road);
+                foreach(var node in new[]{ends.m_Start,ends.m_End})StopLineVisibility.SetApproach(World,node,road,false);
+            }
             if(asset==SegmentUpgradePolicy.ResetParking||asset==SegmentUpgradePolicy.ResetAll){Remove<MGRParkingHatching>(road);Remove<MGRParkingSides>(road);Remove<MGRParkingUpgrade>(road);Remove<MGRParkingStyle>(road);Remove<MGRParkingBanSides>(road);}
             if(asset==SegmentUpgradePolicy.ResetAll)
             {

@@ -329,9 +329,9 @@ namespace MedianGrassReplacement
 
             updateSystem.UpdateAt<FarSideLightUpgradeTool>(SystemUpdatePhase.ToolUpdate);
 
-            var signalVisibility = world.GetOrCreateSystemManaged<SignalVisibilityTool>(); tools.Remove(signalVisibility); tools.Insert(0, signalVisibility);
+            var stopLines = world.GetOrCreateSystemManaged<StopLineVisibilityTool>(); tools.Remove(stopLines); tools.Insert(0, stopLines);
 
-            updateSystem.UpdateAt<SignalVisibilityTool>(SystemUpdatePhase.ToolUpdate);
+            updateSystem.UpdateAt<StopLineVisibilityTool>(SystemUpdatePhase.ToolUpdate);
 
             var crossing = world.GetOrCreateSystemManaged<LineCrosswalkLaunchTool>(); tools.Remove(crossing); tools.Insert(0, crossing);
 

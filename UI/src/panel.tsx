@@ -19,7 +19,7 @@ const order:Record<string,string[]>={
  Crosswalks:["Lined crosswalk","Invisible crosswalk"],
  Traffic:["One-way stop","Two-way stops","One-way yield","Two-way yields","Far-side traffic lights","Garden City traffic lights","Span-wire traffic lights","Rigid mast-arm traffic lights","Metal-pole span-wire signals","Florida horizontal traffic lights"],
  Decoration:["Street lights","Road-wear decals","Decorative powerlines"],
- Visibility:["Hide selected line","Hide all road lines","Hide vanilla lines","Hide lane and edge lines","Hide edge lines","Hide centerline","Hide lane arrows","Hide speed decals","Hide arrows and speed decals","Hide all traffic lights","Hide one traffic light"],
+ Visibility:["Hide selected line","Hide all road lines","Hide vanilla lines","Hide lane and edge lines","Hide edge lines","Hide centerline","Hide all stop lines","Hide one stop line","Hide lane arrows","Hide speed decals","Hide arrows and speed decals"],
  Restore:["Restore line defaults","Restore parking defaults","Reset Curbside upgrades"]
 };
 const priority=(tool:Tool)=>{

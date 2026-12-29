@@ -97,10 +97,9 @@ namespace MedianGrassReplacement.Systems
             }
             var choices=EntityManager.GetBuffer<MGRStopApproach>(node);
             for (int i = choices.Length - 1; i >= 0; i--)
-                if (SignalHidePolicy.Owns(choices[i].Stop) || MatchApproach(EntityManager, node, choices[i].Outward) == road) choices.RemoveAt(i);
+                if (MatchApproach(EntityManager, node, choices[i].Outward) == road) choices.RemoveAt(i);
             if(choices.Length==0)EntityManager.RemoveComponent<MGRStopApproach>(node);
             if(!EntityManager.HasComponent<Updated>(node))EntityManager.AddComponent<Updated>(node);Queue(node);
-            FarSideLightSystem.Queue(World,node);
         }
         protected override void OnUpdate()
         {
