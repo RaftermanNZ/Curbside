@@ -1,3 +1,32 @@
+# Curbside 0.7.4
+
+This update fixes crashes that could happen when roads are removed around a save, and adds tools that hide stop lines.
+
+## Crash fixes
+
+- Fixed a crash that could happen after a road was bulldozed or changed while the game was saving, including autosaves. A Curbside line could be left behind without its road, and the game could crash some time later when something nearby changed.
+- Fixed a crash when one of Curbside's internal line copies, such as "MGR Explicit White Single Line", was placed from an asset browser such as Find It. Those copies are no longer created.
+
+## Tools
+
+- New in the Visibility group: Hide all stop lines and Hide one stop line. They hide the painted stop lines at traffic lights, stop signs and level crossings, for a whole junction or for one approach. Left-click hides and right-click shows them again. Vehicles still stop.
+- Restoring line defaults or resetting Curbside upgrades also shows hidden stop lines again.
+
+## Fixes
+
+- On city roads, the two parking options for building entrances now find entrances they missed before. Hatching replaces the bay lines at shop entrances, and closing parking markings works at building entrances.
+- Road choices, line markings, decorative powerlines and road-wear decals stay up to date on roads that are edited or removed while the game is saving.
+
+## Known limitations
+
+- Two roads that leave a junction in almost the same direction share one stop line choice, so Hide one stop line hides and shows both.
+- Yield lines are not included in the new stop line tools.
+- While you build a new road, its preview may briefly leave out a stop line at the far end. The finished road is correct.
+- Earlier versions of Curbside ignore hidden stop line choices and show the lines.
+- The experimental Pavement Surface textures on assets and surfaces are matched at full texture quality only. At lower texture quality those surfaces stay vanilla.
+- Curbside-styled previews while building new roads are not included.
+
+---
 # Curbside 0.7.3
 
 This update makes Curbside's tools available from the start of a new city, and makes loading and saving smoother.
